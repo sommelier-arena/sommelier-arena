@@ -14,7 +14,7 @@ This page is the developer entrypoint. It links to quick start, local vs prod, t
 
 | Service | Directory | Port | Description |
 |---------|-----------|------|-------------|
-| PartyKit backend | `back/` | 1999 | Real-time game state (Durable Object) |
+| PartyServer backend | `back/` | 1999 | Real-time game state (Worker + Durable Object) |
 | Astro frontend | `front/` | 4321 | Static site + React islands |
 | Wine Answers Worker | `wine-answers-worker/` | 1998 | Curated answer suggestions API (KV-backed) |
 | Docusaurus docs | `docs-site/` | 3002 | Documentation site |

@@ -36,24 +36,18 @@ interface SavedState {
 
 ## Cloudflare KV — HOSTS_KV (disabled)
 
-> ⚠️ **The `HOSTS_KV` binding is currently disabled.** The `bindings.kv.HOSTS_KV` entry has
-> been removed from `partykit.json`. Session history is stored in `localStorage` only.
+> ⚠️ **`HOSTS_KV` is not bound by default.** `wrangler.jsonc` declares no `kv_namespaces`
+> entry. Session history is stored in `localStorage` only.
 >
-> **Why it was removed**: When `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set,
-> PartyKit deploys the entire Worker (including Durable Objects) to your own Cloudflare account.
-> On the **free Cloudflare plan**, new DO namespaces require a `new_sqlite_classes` migration.
-> PartyKit does not support this migration config, so the deploy fails. Removing the binding
-> allows PartyKit to deploy to its own infrastructure with no plan restrictions.
->
-> The `upsertKvSession()` function in `back/persistence.ts` is wrapped in `try/catch` — it
-> silently skips KV writes when no binding is present, so the game runs correctly without it.
+> The backend reads `env.HOSTS_KV`; `upsertKvSession()` in `back/persistence.ts` silently
+> skips KV writes when the binding is absent, so the game runs correctly without it.
 
-KV was used for the **host sessions index** — a list of all sessions created by a given `hostId`.
+When bound, KV holds the **host sessions index** — a list of all sessions created by a given `hostId`.
 
 ### KV namespace (for reference)
 
 Name: `SOMMELIER_HOSTS`  
-Binding key (when enabled): `HOSTS_KV` in `partykit.json`
+Binding key (when enabled): `HOSTS_KV` in `wrangler.jsonc`
 
 ### KV key / value format (for reference)
 
@@ -76,23 +70,19 @@ host:TANNIC-FALCON
 ]
 ```
 
-### Re-enabling HOSTS_KV (requires a paid Cloudflare account)
+### Enabling HOSTS_KV (works on the free plan)
 
-1. Add the binding back to `partykit.json`:
-   ```json
-   {
-     "bindings": {
-       "kv": { "HOSTS_KV": "98082bb612964007aac177820469dddc" }
-     }
-   }
+1. Create the namespace (from repo root):
+   ```bash
+   npx wrangler kv namespace create HOSTS_KV
    ```
-2. Create a Cloudflare API token with **"Edit Cloudflare Workers"** template (Workers Scripts:Edit
-   + Workers KV Storage:Edit + Account Settings:Read) at `dash.cloudflare.com/profile/api-tokens`.
+2. Add the binding to `wrangler.jsonc`:
+   ```jsonc
+   "kv_namespaces": [{ "binding": "HOSTS_KV", "id": "<id>" }]
+   ```
 3. Deploy:
    ```bash
-   CLOUDFLARE_ACCOUNT_ID=378a18b7a23a0fc5fda12864848b7f09 \
-   CLOUDFLARE_API_TOKEN=<token> \
-   npx partykit deploy
+   npx wrangler deploy
    ```
 
 ### Inspecting KV data (production)
@@ -123,7 +113,7 @@ npx wrangler kv key get "color" --binding=WINE_ANSWERS_KV --local
 npx wrangler kv key get "grape_variety" --binding=WINE_ANSWERS_KV --local
 ```
 
-> HOSTS_KV (SOMMELIER_HOSTS) is managed by PartyKit and is currently disabled — see [Cloudflare KV — HOSTS_KV (disabled)](#cloudflare-kv--hosts_kv-disabled) above.
+> HOSTS_KV (SOMMELIER_HOSTS) belongs to the backend Worker (root `wrangler.jsonc`) and is not bound by default — see [Cloudflare KV — HOSTS_KV (disabled)](#cloudflare-kv--hosts_kv-disabled) above.
 
 ### Inspect production KV
 
@@ -134,7 +124,7 @@ npx wrangler kv key get "grape_variety" --binding=WINE_ANSWERS_KV --local
 Namespace ID: `98082bb612964007aac177820469dddc`
 
 The namespace exists in the Cloudflare account but the binding is disabled. These commands will
-return empty results until the binding is re-enabled (paid Cloudflare plan required).
+return empty results until the binding is enabled (see [Enabling HOSTS_KV](#enabling-hosts_kv-works-on-the-free-plan)).
 
 ```bash
 # List all keys (one per hostId that has created a session)
@@ -195,10 +185,10 @@ npm run seed        # seeds http://localhost:1998 with secret "changeme"
 | DO eviction (idle) | ✅ restored on next connection | N/A (disabled) | ✅ unchanged |
 | Page refresh (host) | ✅ `rejoin_host` restores full state | N/A (disabled) | ✅ unchanged |
 | Page refresh (participant) | ✅ `rejoin_session { pseudonym }` restores state | — | ✅ unchanged |
-| Server restart (local dev) | ❌ in-memory lost; storage persists | N/A | ✅ unchanged |
-| `partykit dev` restart | ❌ local storage cleared | — | ✅ unchanged |
+| `wrangler dev` restart (local dev) | ✅ persisted in `.wrangler/state` | N/A | ✅ unchanged |
+| `.wrangler/state` deleted / `docker-compose down` | ❌ cleared | — | ✅ unchanged |
 
-> **Note**: In `npx partykit dev` mode, DO storage is in-memory only. Production Cloudflare Workers use real SQLite-backed DO storage.
+> **Note**: `npx wrangler dev` stores DO storage in local SQLite under `.wrangler/state`; in Docker it lives inside the `back` container. Production Cloudflare Workers use real SQLite-backed DO storage.
 
 ## localStorage (browser)
 
@@ -241,7 +231,7 @@ A JSON array of curated answer strings for that category.
 The following shows the runtime data shapes held in memory by the `GameSession` Durable Object (one instance per session code):
 
 ```
-Game Session (one per room.id / session code):
+Game Session (one per room name / session code):
 ├── wines: Wine[]          — list of wines with questions and options
 ├── participants: Map      — keyed by pseudonym (ADJECTIVE-NOUN)
 │   ├── id, socketId, pseudonym

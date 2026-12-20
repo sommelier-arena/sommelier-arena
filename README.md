@@ -9,13 +9,13 @@ Sommelier Arena is a real-time blind wine tasting quiz (Kahoot-style). Host crea
 ## Quick links
 
 - Docs: docs-site (serve at /docs in production)
-- Dev: `cd front && npm run dev`, `npx partykit dev` for backend
+- Dev: `cd front && npm run dev`, `npx wrangler dev --port 1999` for backend (from repo root)
 - Docker stack: `docker-compose up --build`
 
 ## Architecture
 
 - Frontend: Astro + React islands (front/)
-- Backend: PartyKit (Cloudflare Workers Durable Objects) (back/)
+- Backend: PartyServer Worker + Durable Object, deployed with Wrangler (back/, `wrangler.jsonc`)
 - Docs: Docusaurus (docs-site/)
 - Proxy: Cloudflare Worker (proxy-worker/)
 
@@ -25,12 +25,13 @@ Sommelier Arena is a real-time blind wine tasting quiz (Kahoot-style). Host crea
    - cd front && cp .env.local.example .env.local
    - npm ci && npm run dev
 2. Backend local dev
-   - npx partykit dev
+   - npx wrangler dev --port 1999 (from repo root)
+   - npm --prefix back test (backend tests)
 3. Run both and open <http://localhost:4321/host> and /play
 
 ## Deployment
 
-See docs: docs-site/docs/deployment-and-deploy.md
+See docs: docs-site/docs/deployment-guide.md
 
 ## Contributing
 

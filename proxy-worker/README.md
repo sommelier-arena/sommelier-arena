@@ -8,7 +8,7 @@ A lightweight Cloudflare Worker that routes `/docs/*` to the Docusaurus Pages pr
 
 | Mode | Docs URL | Worker needed? |
 |------|----------|---------------|
-| Mode A — local dev (`npx partykit dev` + `npm run dev`) | `http://localhost:3002` (run `cd docs-site && npm start`) | ❌ No |
+| Mode A — local dev (`npx wrangler dev` + `npm run dev`) | `http://localhost:3002` (run `cd docs-site && npm start`) | ❌ No |
 | Mode B — Docker (`docker-compose up`) | `http://localhost:3002` (separate container) | ❌ No |
 | Production — Cloudflare Pages | `https://sommelier-arena.ducatillon.net/docs/` | ✅ Yes |
 

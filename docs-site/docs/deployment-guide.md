@@ -3,24 +3,24 @@ id: deployment-guide
 title: Deployment Guide
 sidebar_label: Deployment Guide
 audience: developer
-tags: [deployment, cloudflare, partykit, pages, wrangler, ci]
+tags: [deployment, cloudflare, partyserver, pages, wrangler, ci]
 ---
 
 # Deployment Guide
 
 This is the canonical deployment reference for Sommelier Arena. It covers all services, CLI-first deployment commands, and a full CI workflow example.
 
-> **Rule of thumb:** use Wrangler CLI and `npx partykit deploy` for all deployments; avoid the Cloudflare Dashboard except for one-off manual tasks.
+> **Rule of thumb:** use the Wrangler CLI for all deployments; avoid the Cloudflare Dashboard except for one-off manual tasks.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   Browser -->|HTTPS| Pages[Cloudflare Pages - Frontend]
-  Browser -->|WSS| PartyKit[PartyKit - Cloudflare Workers DO]
+  Browser -->|WSS| Backend[Worker + Durable Object - PartyServer]
   Pages --> Proxy[Proxy Worker]
   Proxy --> Docs[Docs - Docusaurus on Pages]
-  PartyKit --> SQLite[SQLite - Worker DO storage]
+  Backend --> SQLite[SQLite - Worker DO storage]
   Browser -->|HTTP| WineAnswers[Wine Answers Worker]
   WineAnswers --> WAKV[Cloudflare KV - WINE_ANSWERS_KV]
 ```
@@ -28,7 +28,7 @@ flowchart LR
 ## Summary of services
 
 - Frontend: Cloudflare Pages (front/)
-- Backend: PartyKit (Cloudflare Workers Durable Objects) — deployed with `npx partykit deploy`
+- Backend: PartyServer Worker + Durable Object (back/, root `wrangler.jsonc`) — deployed with `npx wrangler deploy`
 - Wine Answers Worker: Cloudflare Worker (wine-answers-worker/) — deployed with `npx wrangler deploy`
 - Docs: Cloudflare Pages (docs-site/)
 - Proxy Worker: Cloudflare Worker (proxy-worker/index.ts) — deploy with Wrangler
@@ -39,44 +39,34 @@ flowchart LR
 2. Build docs (`npm --prefix docs-site run build`) and upload to Pages as a separate Pages project.
 3. After Pages projects are deployed, capture their pages.dev URLs and publish the proxy worker with `DOCS_ORIGIN` and other env vars injected via Wrangler or the Pages API.
 
-## PartyKit (backend)
+## Backend (PartyServer Worker)
+
+The backend is a Cloudflare Worker (`back/game.ts`) configured by the root `wrangler.jsonc`: Durable Object binding `Main` → class `GameSession`, migration `v1` with `new_sqlite_classes: ["GameSession"]`, `nodejs_compat`.
 
 Deploy:
 
 ```bash
 # From repo root
-npx partykit login    # authenticate (first time)
-npx partykit deploy
+npx wrangler login    # authenticate (first time)
+npx wrangler deploy
 ```
 
 Notes:
-- PartyKit publishes Durable Objects to a project-specific domain: `sommelier-arena.<your-username>.partykit.dev`.
-- No Cloudflare account env vars are required for the PartyKit deploy step — PartyKit hosts the
-  Worker and Durable Objects on its own Cloudflare infrastructure.
+- The Worker is published to your own Cloudflare account at `https://sommelier-arena.<your-subdomain>.workers.dev`. WebSocket rooms are served at `/parties/main/:room` (room = 4-digit session code); any other path returns 404.
+- SQLite-backed Durable Objects run on the **Workers free plan**.
+- When adding, renaming or removing a Durable Object class, add a new entry to `migrations` in `wrangler.jsonc`.
+- In CI, `npx wrangler deploy` authenticates with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` env vars.
 
-### Why HOSTS_KV is not bound
+### HOSTS_KV (not bound)
 
-The `partykit.json` does **not** declare a `bindings.kv.HOSTS_KV` entry. Here is why:
+`wrangler.jsonc` does **not** declare a `HOSTS_KV` binding. Session history lives in browser
+`localStorage` (the primary mechanism — all reads and writes go through the browser first). The
+backend reads `env.HOSTS_KV` and silently skips KV writes when the binding is absent.
 
-When `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` are set, PartyKit deploys the **entire
-Worker and Durable Object** to your Cloudflare account (not its own). On the **free Cloudflare
-plan**, Cloudflare requires new Durable Object namespaces to use a `new_sqlite_classes` migration.
-PartyKit does not expose a migration configuration option, so this combination is blocked on the
-free plan.
-
-Without the binding, PartyKit deploys to its own infrastructure — the DO works correctly with
-SQLite-backed storage. Session history falls back to `localStorage` (already the primary
-mechanism — all reads and writes go through the browser first). The `upsertKvSession()` function
-in `back/persistence.ts` is wrapped in `try/catch` and silently skips KV writes when no binding
-is present.
-
-> **To re-enable HOSTS_KV** (paid Cloudflare plan required):
-> 1. Add `"bindings": { "kv": { "HOSTS_KV": "98082bb612964007aac177820469dddc" } }` back to
->    `partykit.json`.
-> 2. Create a Cloudflare API token at `dash.cloudflare.com/profile/api-tokens` using the
->    **"Edit Cloudflare Workers"** template (Workers Scripts:Edit + Workers KV Storage:Edit +
->    Account Settings:Read).
-> 3. Deploy: `CLOUDFLARE_ACCOUNT_ID=<id> CLOUDFLARE_API_TOKEN=<token> npx partykit deploy`
+> **To enable HOSTS_KV** (works on the free plan):
+> 1. `npx wrangler kv namespace create HOSTS_KV`
+> 2. Add `"kv_namespaces": [{ "binding": "HOSTS_KV", "id": "<id>" }]` to `wrangler.jsonc`.
+> 3. `npx wrangler deploy`
 
 ## Cloudflare KV (WINE_ANSWERS_KV)
 
@@ -116,7 +106,7 @@ npx wrangler kv:namespace create "WINE_ANSWERS_KV" --account-id $CF_ACCOUNT_ID
 
 | Variable | Value | Why |
 |----------|-------|-----|
-| `PUBLIC_PARTYKIT_HOST` | `sommelier-arena.<username>.partykit.dev` | Backend WebSocket host — baked into the JS bundle at build time |
+| `PUBLIC_PARTYKIT_HOST` | `sommelier-arena.<your-subdomain>.workers.dev` (host only, no scheme) | Backend WebSocket host — baked into the JS bundle at build time |
 | `PUBLIC_WINE_ANSWERS_URL` | `https://sommelier-arena-wine-answers.<subdomain>.workers.dev` | Wine answer suggestions API — baked into the JS bundle at build time |
 
 > ⚠️ **Both env vars are required.** They are embedded into the frontend at **build time** by
@@ -164,7 +154,7 @@ curl -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/workers/rout
 ## Verification
 
 - Visit `https://sommelier-arena.ducatillon.net/docs` and confirm the docs load.
-- Confirm frontend loads at configured custom domain and connects to PartyKit via `PUBLIC_PARTYKIT_HOST`.
+- Confirm frontend loads at configured custom domain and connects to the backend Worker via `PUBLIC_PARTYKIT_HOST`.
 
 ## Rollback
 
@@ -175,20 +165,20 @@ curl -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/workers/rout
 
 - Do not hard-code `DOCS_ORIGIN`; inject via CI or Wrangler `--var`.
 - Store `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `ZONE_ID` in GitHub Actions secrets and use them in CI steps.
-- `PUBLIC_PARTYKIT_HOST` is baked into the frontend at build time. Capture the PartyKit URL after deploy and pass it as an env var when running `npm run build` in CI.
+- `PUBLIC_PARTYKIT_HOST` is baked into the frontend at build time. The backend host is static (`sommelier-arena.<your-subdomain>.workers.dev`): pass it as an env var when running `npm run build` in CI. After changing it in Pages, redeploy the front.
 
 ## CI/CD deployment workflow
 
 The deployment sequence is the same regardless of your hosting provider:
 
-1. **Deploy backend** (PartyKit / Cloudflare Workers) and capture the published host URL.
+1. **Deploy backend** (Cloudflare Worker, `npx wrangler deploy`).
 2. **Build and deploy docs** site.
 3. **Build frontend** with `PUBLIC_PARTYKIT_HOST` baked in, then deploy to your static host.
 4. **Deploy proxy worker** (if applicable) with the docs origin URL injected.
 
 The example below uses **Cloudflare** (Pages + Workers + Wrangler). Adapt the deploy commands for your provider — the build steps and environment variable injection are identical.
 
-> **Other providers:** Replace `npx wrangler pages publish` with `vercel --prod` (Vercel), `netlify deploy --prod` (Netlify), or your provider's CLI. The PartyKit deploy step (`npx partykit deploy`) is the same everywhere.
+> **Other providers:** Replace `npx wrangler pages publish` with `vercel --prod` (Vercel), `netlify deploy --prod` (Netlify), or your provider's CLI. The backend deploy step (`npx wrangler deploy`) is the same everywhere.
 
 Save as `.github/workflows/deploy.yml` (manual trigger — adapt for push-to-main):
 
@@ -205,6 +195,8 @@ jobs:
       CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
       CF_PAGES_PROJECT_NAME: ${{ secrets.CF_PAGES_PROJECT_NAME }}
       ZONE_ID: ${{ secrets.ZONE_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}    # read by wrangler
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}  # read by wrangler
     steps:
       - uses: actions/checkout@v4
 
@@ -215,16 +207,9 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      # 1. Deploy PartyKit backend and capture the published host
-      - name: Deploy PartyKit backend
-        run: |
-          set -euo pipefail
-          PARTYKIT_OUTPUT=$(npx partykit deploy 2>&1)
-          echo "$PARTYKIT_OUTPUT"
-          PARTYKIT_URL=$(echo "$PARTYKIT_OUTPUT" | grep -oE "https?://[a-zA-Z0-9.-]+\.partykit\.dev" || true)
-          if [ -z "$PARTYKIT_URL" ]; then echo "PartyKit deploy did not return a URL"; exit 1; fi
-          PARTYKIT_HOST=${PARTYKIT_URL#https://}
-          echo "PARTYKIT_HOST=$PARTYKIT_HOST" >> $GITHUB_ENV
+      # 1. Deploy backend Worker (wrangler.jsonc at repo root)
+      - name: Deploy backend
+        run: npx wrangler deploy
 
       - name: Deploy Wine Answers Worker
         run: |
@@ -239,11 +224,11 @@ jobs:
         # Replace with: vercel --prod ./docs-site/build  OR  netlify deploy --prod --dir docs-site/build
         run: npx wrangler pages deploy ./docs-site/build --project-name sommelier-arena-docs
 
-      # 3. Build frontend with baked-in PartyKit host and Wine Answers URL, then deploy
+      # 3. Build frontend with baked-in backend host and Wine Answers URL, then deploy
       - name: Build frontend
         run: |
           npm --prefix front ci
-          PUBLIC_PARTYKIT_HOST=$PARTYKIT_HOST \
+          PUBLIC_PARTYKIT_HOST=${{ secrets.PUBLIC_PARTYKIT_HOST }} \
           PUBLIC_WINE_ANSWERS_URL=${{ secrets.PUBLIC_WINE_ANSWERS_URL }} \
           npm --prefix front run build
 
@@ -268,5 +253,6 @@ jobs:
 | `ZONE_ID` | Zone ID for `ducatillon.net` (needed only for custom routes) |
 | `ADMIN_SECRET` | Secret token for Wine Answers Worker admin access |
 | `PUBLIC_WINE_ANSWERS_URL` | URL of the Wine Answers Worker (baked into frontend at build time) |
+| `PUBLIC_PARTYKIT_HOST` | Backend host `sommelier-arena.<your-subdomain>.workers.dev` (baked into frontend at build time) |
 
 <!-- end canonical deployment doc -->

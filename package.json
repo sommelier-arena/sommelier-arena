@@ -17,9 +17,10 @@
   "private": "true",
   "devDependencies": {
     "@types/uuid": "^10.0.0",
-    "partykit": "^0.0.115"
+    "wrangler": "^4.176.0"
   },
   "dependencies": {
+    "partyserver": "^0.5.10",
     "partysocket": "^1.1.16",
     "uuid": "^13.0.0"
   }

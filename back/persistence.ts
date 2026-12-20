@@ -8,7 +8,7 @@ import type { SavedState, SessionListEntry } from './types';
 import { buildRankings } from './scoring';
 
 export async function saveState(ctx: GameContext): Promise<void> {
-  await ctx.room.storage.put<SavedState>('state', {
+  await ctx.storage.put<SavedState>('state', {
     wines: ctx.wines,
     phase: ctx.phase,
     timerSeconds: ctx.timerSeconds,
@@ -28,15 +28,14 @@ export async function upsertKvSession(
     finalRankings?: { pseudonym: string; score: number }[];
   },
 ): Promise<void> {
-  if (!ctx.hostId) return;
+  const hostsKv = ctx.hostsKv;
+  if (!ctx.hostId || !hostsKv) return;
   const kvKey = `host:${ctx.hostId}`;
   try {
-    const hostsKv = ctx.room.context.bindings.kv.HOSTS_KV;
-
     const existing = (await hostsKv.get(kvKey, { type: 'json' }) as SessionListEntry[] | null) ?? [];
 
     const sessionEntry: SessionListEntry = {
-      code: ctx.room.id,
+      code: ctx.name,
       title: ctx.sessionTitle,
       createdAt: ctx.createdAt,
       status: update.status ?? 'waiting',
@@ -44,7 +43,7 @@ export async function upsertKvSession(
       ...(update.finalRankings ? { finalRankings: update.finalRankings } : {}),
     };
 
-    const idx = existing.findIndex((s) => s.code === ctx.room.id);
+    const idx = existing.findIndex((s) => s.code === ctx.name);
     if (idx >= 0) {
       existing[idx] = sessionEntry;
     } else {
@@ -53,7 +52,7 @@ export async function upsertKvSession(
 
     await hostsKv.put(kvKey, JSON.stringify(existing));
   } catch {
-    // KV not available in local dev without binding — fail silently
+    // KV write failure must never break the game — fail silently
   }
 }
 
@@ -65,6 +64,6 @@ export async function endGame(ctx: GameContext): Promise<void> {
   await saveState(ctx);
   await upsertKvSession(ctx, { status: 'ended', finalRankings: rankings });
 
-  ctx.broadcast('game:final_leaderboard', { rankings });
-  ctx.broadcast('session:ended', {});
+  ctx.broadcastEvent('game:final_leaderboard', { rankings });
+  ctx.broadcastEvent('session:ended', {});
 }

@@ -69,7 +69,7 @@ Participants can change their selected option at any time until the host clicks 
 
 - Timer starts when the question is broadcast (not when `host:start` fires)
 - Host can **Pause** and **Resume** any time during `question_open`
-- Timer expiry (`alarm()`) automatically triggers reveal (same as `host:reveal`)
+- Timer expiry (`onAlarm()`) automatically triggers reveal (same as `host:reveal`)
 - `game:timer_tick` is emitted every second to all connected clients
 
 ## Round leaderboard

@@ -18,21 +18,23 @@ Three development modes depending on what you're testing.
 Best for feature work. No Docker needed.
 
 ```bash
-# Terminal 1 — PartyKit backend (port 1999)
-npx partykit dev
+# Terminal 1 — backend Worker (port 1999), from repo root
+npx wrangler dev --port 1999
+# or
+npm --prefix back run dev
 ```
 
 :::tip No Cloudflare account needed for local dev
-`npx partykit dev` runs a **local in-memory simulator** — it emulates Cloudflare Durable Objects entirely on your machine with no internet connection required. Note: Cloudflare KV (`HOSTS_KV`) is **disabled in all environments** (binding removed — see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history comes from browser localStorage only.
+`npx wrangler dev` runs the Worker and its Durable Object **locally** in workerd (Miniflare) — no Cloudflare login required. Durable Object storage is persisted in `.wrangler/state` across restarts; delete that folder to reset sessions. Note: Cloudflare KV (`HOSTS_KV`) is **not bound** (see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history comes from browser localStorage only.
 :::
 
 :::warning After any backend change — redeploy!
 Whenever you modify files under `back/` (`game.ts`, `utils.ts`, `constants.ts`, etc.), you must redeploy to Cloudflare for the changes to take effect in production:
 
 ```bash
-npx partykit deploy   # from repo root
+npx wrangler deploy   # from repo root
 # or
-cd back && npm run deploy
+npm --prefix back run deploy
 ```
 
 The `proxy-worker` does **not** need redeployment for backend-only changes.
@@ -58,7 +60,7 @@ docker-compose up --build
 | Service | URL |
 |---------|-----|
 | Frontend (nginx) | [http://localhost:4321](http://localhost:4321) |
-| PartyKit backend | [http://localhost:1999](http://localhost:1999) |
+| Backend Worker (`wrangler dev`) | [http://localhost:1999](http://localhost:1999) |
 | Wine Answers Worker | [http://localhost:1998](http://localhost:1998) |
 | Docs (Docusaurus) | [http://localhost:3002](http://localhost:3002) |
 
@@ -173,6 +175,10 @@ Notes:
 # Frontend unit tests (Vitest + RTL)
 cd front && npm test
 
+# Backend tests (Vitest + @cloudflare/vitest-plugin — real Worker + DO in workerd)
+npm --prefix back test
+npm --prefix back run typecheck
+
 # E2E tests (requires Mode B Docker stack running)
 cd e2e && npm test -- --project=chromium
 ```
@@ -182,7 +188,7 @@ cd e2e && npm test -- --project=chromium
 | Variable | Where | Value |
 |----------|-------|-------|
 | `PUBLIC_PARTYKIT_HOST` | `front/.env.local` | `localhost:1999` (local) |
-| `PUBLIC_PARTYKIT_HOST` | Cloudflare Pages dashboard | `sommelier-arena.USERNAME.partykit.dev` (prod) |
+| `PUBLIC_PARTYKIT_HOST` | Cloudflare Pages dashboard | `sommelier-arena.<your-subdomain>.workers.dev` (prod; redeploy the front after changing it) |
 | `PUBLIC_WINE_ANSWERS_URL` | `front/.env.local` | `http://localhost:1998` (local) |
 | `PUBLIC_WINE_ANSWERS_URL` | Cloudflare Pages dashboard | `https://<wine-answers-worker>.workers.dev` (prod) |
 

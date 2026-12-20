@@ -5,13 +5,22 @@
  * handler modules need. The GameSession class implements this interface and
  * passes `this` when calling handlers.
  */
-import type * as Party from 'partykit/server';
-import type { SessionPhase, Wine, Participant, SessionListEntry } from './types';
+import type { Connection } from 'partyserver';
+import type { SessionPhase, Wine, Participant } from './types';
 import type { TimerManager } from './timer';
 
 export interface GameContext {
+  // ── Room primitives (provided by partyserver's Server) ─────────────────────
+  /** Room id = 4-digit session code. */
+  readonly name: string;
+  readonly storage: DurableObjectStorage;
+  /** Optional KV session index; undefined when HOSTS_KV is not bound. */
+  readonly hostsKv: KVNamespace | undefined;
+  getConnection(id: string): Connection | undefined;
+  /** Raw broadcast of an already-serialized message. */
+  broadcast(msg: string, without?: string[]): void;
+
   // ── Core state ─────────────────────────────────────────────────────────────
-  room: Party.Room;
   wines: Wine[];
   phase: SessionPhase;
   timerSeconds: number;
@@ -27,7 +36,8 @@ export interface GameContext {
   inFlightAnswers: Map<string, string>;
 
   // ── Helpers exposed to handlers ────────────────────────────────────────────
-  broadcast(type: string, data: object, exclude?: string[]): void;
+  /** Serializes `{ type, ...data }` and broadcasts it. */
+  broadcastEvent(type: string, data: object, exclude?: string[]): void;
   broadcastQuestion(): Promise<void>;
   saveState(): Promise<void>;
   upsertKvSession(update: {

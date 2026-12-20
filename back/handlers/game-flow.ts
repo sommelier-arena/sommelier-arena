@@ -5,13 +5,13 @@
  * host:start, host:pause, host:resume, host:reveal, host:next, host:end
  * and participant submit_answer.
  */
-import type * as Party from 'partykit/server';
+import type { Connection } from 'partyserver';
 import type { GameContext } from '../game-context';
 import { scoreAnswer, buildRankings } from '../scoring';
 
 export async function handleHostStart(
   ctx: GameContext,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (sender.id !== ctx.hostConnectionId) return;
   if (ctx.phase !== 'waiting') return;
@@ -30,18 +30,18 @@ export async function handleHostStart(
   await ctx.saveState();
   await ctx.upsertKvSession({ status: 'active' });
 
-  ctx.broadcast('game:started', {});
+  ctx.broadcastEvent('game:started', {});
   await ctx.broadcastQuestion();
 }
 
-export function handleHostPause(ctx: GameContext, sender: Party.Connection): void {
+export function handleHostPause(ctx: GameContext, sender: Connection): void {
   if (sender.id !== ctx.hostConnectionId) return;
   if (ctx.phase !== 'question_open') return;
 
   ctx.timer.pause();
   ctx.phase = 'question_paused';
 
-  ctx.room.broadcast(JSON.stringify({
+  ctx.broadcast(JSON.stringify({
     type: 'game:timer_paused',
     remainingMs: ctx.timer.remainingMs,
   }));
@@ -49,7 +49,7 @@ export function handleHostPause(ctx: GameContext, sender: Party.Connection): voi
 
 export async function handleHostResume(
   ctx: GameContext,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (sender.id !== ctx.hostConnectionId) return;
   if (ctx.phase !== 'question_paused') return;
@@ -57,13 +57,13 @@ export async function handleHostResume(
   ctx.phase = 'question_open';
 
   const onTick = (ms: number) => {
-    ctx.room.broadcast(JSON.stringify({ type: 'game:timer_tick', remainingMs: ms }));
+    ctx.broadcast(JSON.stringify({ type: 'game:timer_tick', remainingMs: ms }));
   };
   ctx.timer.resume(ctx.timer.remainingMs, onTick, () => {});
 
-  await ctx.room.storage.setAlarm(Date.now() + ctx.timer.remainingMs);
+  await ctx.storage.setAlarm(Date.now() + ctx.timer.remainingMs);
 
-  ctx.room.broadcast(JSON.stringify({
+  ctx.broadcast(JSON.stringify({
     type: 'game:timer_resumed',
     remainingMs: ctx.timer.remainingMs,
   }));
@@ -71,7 +71,7 @@ export async function handleHostResume(
 
 export async function handleHostReveal(
   ctx: GameContext,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (sender.id !== ctx.hostConnectionId) return;
   if (ctx.phase !== 'question_open' && ctx.phase !== 'question_paused') return;
@@ -91,7 +91,7 @@ export async function handleHostReveal(
       : { correct: false, points: 0 };
     participant.score += points;
 
-    await ctx.room.storage.put(`response:${participant.id}:${question.id}`, {
+    await ctx.storage.put(`response:${participant.id}:${question.id}`, {
       optionId: answeredOptionId,
       correct: isCorrect,
       points,
@@ -99,7 +99,7 @@ export async function handleHostReveal(
 
     hostResults.push({ pseudonym: participant.pseudonym, points, totalScore: participant.score });
 
-    const conn = ctx.room.getConnection(participant.socketId);
+    const conn = ctx.getConnection(participant.socketId);
     if (conn) {
       conn.send(JSON.stringify({
         type: 'game:answer_revealed',
@@ -112,7 +112,7 @@ export async function handleHostReveal(
 
   await ctx.saveState();
 
-  const hostConn = ctx.hostConnectionId ? ctx.room.getConnection(ctx.hostConnectionId) : null;
+  const hostConn = ctx.hostConnectionId ? ctx.getConnection(ctx.hostConnectionId) : null;
   hostConn?.send(JSON.stringify({
     type: 'game:answer_revealed',
     correctOptionId: correctOption.id,
@@ -122,7 +122,7 @@ export async function handleHostReveal(
 
 export async function handleHostNext(
   ctx: GameContext,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (sender.id !== ctx.hostConnectionId) return;
   if (
@@ -151,7 +151,7 @@ export async function handleHostNext(
   if (ctx.phase === 'question_revealed') {
     ctx.phase = 'question_leaderboard';
     await ctx.saveState();
-    ctx.broadcast('game:question_leaderboard', {
+    ctx.broadcastEvent('game:question_leaderboard', {
       rankings: buildRankings(ctx.participants),
       questionIndex: ctx.currentQuestion,
       totalQuestions: wine.questions.length,
@@ -163,7 +163,7 @@ export async function handleHostNext(
   if (isLastQuestion) {
     ctx.phase = 'round_leaderboard';
     await ctx.saveState();
-    ctx.broadcast('game:round_leaderboard', {
+    ctx.broadcastEvent('game:round_leaderboard', {
       rankings: buildRankings(ctx.participants),
       roundIndex: ctx.currentRound,
       totalRounds: ctx.wines.length,
@@ -178,7 +178,7 @@ export async function handleHostNext(
 
 export async function handleHostEnd(
   ctx: GameContext,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (sender.id !== ctx.hostConnectionId) return;
   await ctx.endGame();
@@ -187,7 +187,7 @@ export async function handleHostEnd(
 export function handleSubmitAnswer(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): void {
   const { questionId, optionId } = event as { questionId: string; optionId: string };
   if (ctx.phase !== 'question_open' && ctx.phase !== 'question_paused') return;
@@ -214,7 +214,7 @@ export function handleSubmitAnswer(
         (p) => p.answeredQuestions.has(questionId),
       ).length;
 
-  const hostConn = ctx.hostConnectionId ? ctx.room.getConnection(ctx.hostConnectionId) : null;
+  const hostConn = ctx.hostConnectionId ? ctx.getConnection(ctx.hostConnectionId) : null;
   hostConn?.send(JSON.stringify({
     type: 'game:participant_answered',
     pseudonym: participant.pseudonym,

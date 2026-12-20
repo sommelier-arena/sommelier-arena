@@ -11,10 +11,10 @@ sidebar_label: Architecture
 ```mermaid
 flowchart LR
   Browser -->|HTTPS| Pages[Cloudflare Pages - Frontend]
-  Browser -->|WSS| PartyKit[PartyKit - Cloudflare Workers DO]
+  Browser -->|WSS| Backend[Worker + Durable Object - PartyServer]
   Pages --> Proxy[Proxy Worker]
   Proxy --> Docs[Docs - Docusaurus on Pages]
-  PartyKit --> SQLite[SQLite - Worker DO storage]
+  Backend --> SQLite[SQLite - Worker DO storage]
   Browser -->|HTTP| WineAnswers[Wine Answers Worker]
   WineAnswers --> WAKV[Cloudflare KV - WINE_ANSWERS_KV]
 ```
@@ -23,8 +23,9 @@ flowchart LR
 
 ```
 /
-├── back/                         ← PartyKit backend (Durable Object)
-│   ├── game.ts                   ← thin dispatcher — routes messages to handlers
+├── back/                         ← PartyServer backend (Worker + Durable Object)
+│   ├── game.ts                   ← Worker entry + GameSession DO — thin dispatcher to handlers
+│   ├── __tests__/                ← Vitest + @cloudflare/vitest-plugin (real Worker + DO)
 │   ├── game-context.ts           ← GameContext interface
 │   ├── types.ts                  ← exported types & interfaces
 │   ├── constants.ts              ← word lists (25×25), category prompts
@@ -57,12 +58,12 @@ flowchart LR
 │   └── index.ts                  ← Cloudflare Worker: routes /docs/* to docs Pages
 ├── wine-answers-worker/          ← Cloudflare Worker: curated wine answer suggestions (KV-backed)
 │   └── index.ts                  ← GET/POST/DELETE endpoints for answer collections
-├── partykit.json                 ← PartyKit config (no KV binding — see data-persistence.md)
-├── package.json                  ← root: partykit + partysocket
-└── docker-compose.yml            ← Mode B: full-stack with PartyKit in Docker
+├── wrangler.jsonc                ← backend Worker config: DO binding Main → GameSession (no KV binding — see data-persistence.md)
+├── package.json                  ← root: partyserver + partysocket + wrangler
+└── docker-compose.yml            ← Mode B: full-stack with `wrangler dev` in Docker
 ```
 
-> ⚠️ **After any backend change** (files under `back/`), run `npx partykit deploy` (from repo root) or `cd back && npm run deploy` to push to Cloudflare. The `proxy-worker` does not need redeployment for backend-only changes.
+> ⚠️ **After any backend change** (files under `back/`), run `npx wrangler deploy` (from repo root) or `npm --prefix back run deploy` to push to Cloudflare. The `proxy-worker` does not need redeployment for backend-only changes.
 
 ## Runtime communication
 
@@ -72,16 +73,17 @@ Browser (Host)          Browser (Participant)
       │  PartySocket ws         │  PartySocket ws
       ▼                         ▼
   ┌────────────────────────────────────────┐
-  │   PartyKit Durable Object              │
+  │   GameSession Durable Object           │
+  │   /parties/main/:room                  │
   │   room = 4-digit session code          │
   │                                        │
-  │   this.room.storage  ← game state      │
-  │   this.room.broadcast ← fan-out msgs   │
+  │   this.ctx.storage   ← game state      │
+  │   this.broadcast()   ← fan-out msgs    │
   └────────────────────────────────────────┘
 ```
 
-> **Session history**: the DO does not write to Cloudflare KV — the `HOSTS_KV` binding has
-> been removed (CF free-plan incompatibility). Session history is `localStorage`-only.
+> **Session history**: the DO does not write to Cloudflare KV — `HOSTS_KV` is not bound
+> by default. Session history is `localStorage`-only.
 > See [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled).
 
 ## Durable Object lifecycle
@@ -91,7 +93,7 @@ Browser (Host)          Browser (Participant)
 | `onStart()` | DO wakes from eviction | Restore `SavedState` from storage |
 | `onConnect(ws)` | Client opens WebSocket | Register connection (host or participant) |
 | `onMessage(ws, msg)` | Message arrives | Parse `{ type }`, dispatch to handler |
-| `alarm()` | Timer alarm fires | Auto-reveal current question |
+| `onAlarm()` | Alarm fires | Auto-reveal current question, or end the game when the host grace period expires |
 | `onClose(ws)` | Client disconnects | Mark participant offline; start 1-hour host disconnect grace period if host drops |
 
 ## Host vs participant socket flow
@@ -106,9 +108,9 @@ Browser (Host)          Browser (Participant)
 
 Astro generates a **fully static site** — plain HTML, CSS, and JS served from a CDN. Yet Sommelier Arena delivers real-time multiplayer gameplay, live leaderboards, and instant answer reveals. There is no application server behind the pages. Three runtime protocols bridge the gap:
 
-### WebSocket (PartyKit) — real-time game state
+### WebSocket (PartyServer) — real-time game state
 
-The PartyKit Durable Object (`back/game.ts`) holds all session state in memory and on Durable Object storage. Host and participant browsers open a `PartySocket` connection to the room (keyed by the 4-digit session code). Every game event — question broadcast, answer submission, timer expiry, leaderboard update — flows over this single WebSocket. No REST endpoints are needed for gameplay.
+The `GameSession` Durable Object (`back/game.ts`) holds all session state in memory and on Durable Object storage. Host and participant browsers open a `PartySocket` connection to the room (keyed by the 4-digit session code). Every game event — question broadcast, answer submission, timer expiry, leaderboard update — flows over this single WebSocket. No REST endpoints are needed for gameplay.
 
 ### React Islands (Zustand) — client-side interactivity
 
@@ -131,16 +133,16 @@ Static hosting means **zero server cost** for serving pages and **instant page l
 │  (hydrated client-side)              │
 ├──────────┬──────────┬────────────────┤
 │ WebSocket│  REST    │  localStorage  │
-│ PartyKit │  Worker  │  (rejoin data) │
+│ DO       │  Worker  │  (rejoin data) │
 │ (game)   │  (data)  │                │
 └──────────┴──────────┴────────────────┘
 ```
 
-## Docker vs PartyKit dev
+## Docker vs wrangler dev
 
-| | Mode A (partykit dev) | Mode B (docker) |
+| | Mode A (wrangler dev) | Mode B (docker) |
 |--|--|--|
-| Backend | `npx partykit dev` on `:1999` | `partykit` Docker container on `:1999` |
+| Backend | `npx wrangler dev --port 1999` on `:1999` (storage persisted in `.wrangler/state`) | `back` Docker container running `wrangler dev` on `:1999` (storage lost on `docker-compose down`) |
 | Frontend | `npm run dev` on `:4321` | nginx on `:4321` |
 | Docs | `cd docs-site && npm start` | Docker container on `:3002` |
 | Wine Answers | Not running (or `npx wrangler dev` on `:1998`) | `wine-answers` Docker container on `:1998` |
