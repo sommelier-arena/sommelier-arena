@@ -6,6 +6,12 @@ Sommelier Arena is a real-time blind wine tasting quiz (Kahoot-style). Host crea
 
 <https://sommelier-arena.ducatillon.net>
 
+<a href="https://sommelier-arena.ducatillon.net/videos/intro/">
+  <img src="front/public/videos/intro/teaser.webp" alt="Sommelier Arena in one minute: three unlabelled glasses, the host's form, a four-digit code, four options and a timer, the reveal and the leaderboard" width="800">
+</a>
+
+▶️ **[Watch the one-minute film with narration](https://sommelier-arena.ducatillon.net/videos/intro/)**. The players and scores in it are invented.
+
 ## Quick links
 
 - Docs: docs-site (serve at /docs in production)
