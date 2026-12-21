@@ -1,0 +1,29 @@
+{
+  "_doc": "Scenes and narration of the intro film. Write numbers in words. Re-run narrate.py after any change (see docs-site/docs/for-developers.md).",
+  "langs": ["en"],
+  "engine": "kokoro",
+  "voices": {"kokoro": {"en": {"voice": "af_heart"}}},
+  "scenes": [
+    {"id": "hook", "min": 5, "lead": 0.8,
+     "chapter": {"en": "Blind tasting"},
+     "en": ["Three glasses, no labels.", "Which region? Which grape? Which year?"]},
+    {"id": "host", "min": 7,
+     "chapter": {"en": "The host"},
+     "en": ["The host adds the wines.", "Each wine gets five questions: colour, region, grape, vintage and name.", "One right answer, and three decoys."]},
+    {"id": "join", "min": 7,
+     "chapter": {"en": "Joining"},
+     "en": ["Guests join from any browser with a four-digit code.", "No account.", "Each one gets a pseudonym, up to ten players."]},
+    {"id": "question", "min": 7,
+     "chapter": {"en": "Answering"},
+     "en": ["Everyone sees the same four options, and a timer.", "You can change your mind until the reveal.", "The host sees who answered, but not what."]},
+    {"id": "reveal", "min": 7,
+     "chapter": {"en": "Reveal"},
+     "en": ["Reveal!", "One hundred points for the right answer, nothing for the rest.", "The leaderboard moves after every question."]},
+    {"id": "stack", "min": 7,
+     "chapter": {"en": "Under the hood"},
+     "en": ["Under the hood: Astro and React in the browser.", "And a Party Server Durable Object on Cloudflare Workers, keeping the game in real time."]},
+    {"id": "close", "min": 6, "tail": 1.8,
+     "chapter": {"en": "Play"},
+     "en": ["Sommelier Arena. Open source, and free to play.", "Pour the wine, share the code."]}
+  ]
+}

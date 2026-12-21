@@ -10,7 +10,7 @@ import PageHead from '../components/common/PageHead.astro';
   </head>
   <body class="bg-slate-50 min-h-screen flex flex-col">
     <NavBar client:only="react" />
-    <main class="flex-1 flex items-center justify-center px-4">
+    <main class="flex-1 flex flex-col items-center justify-center gap-12 px-4 py-10">
       <div class="text-center space-y-8 max-w-sm w-full">
         <div>
           <p class="text-6xl mb-4">🍷</p>
@@ -37,6 +37,21 @@ import PageHead from '../components/common/PageHead.astro';
           No account needed. Pick a role and start tasting!
         </p>
       </div>
+
+      <!-- Intro film: a canvas video (front/public/videos/intro), nothing plays until the visitor presses Play -->
+      <section class="w-full max-w-3xl" aria-label="Sommelier Arena in one minute">
+        <div style="container-type:inline-size">
+          <iframe
+            src="/videos/intro/?embed=1&lang=en"
+            title="Sommelier Arena in one minute"
+            loading="lazy"
+            allow="fullscreen; autoplay"
+            allowfullscreen
+            class="block w-full border-0 rounded-xl"
+            style="height:calc(56.25cqw + 40px)"
+          ></iframe>
+        </div>
+      </section>
     </main>
     <Footer />
   </body>
