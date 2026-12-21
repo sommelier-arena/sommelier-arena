@@ -13,7 +13,7 @@ A real-time blind wine tasting quiz — Kahoot-style, €0/month to host, zero c
 
 A **host** creates a tasting with one or more wines. Each wine gets five questions (color, region, grape variety, vintage year, wine name). **Participants** join via a 4-digit code on their phone, answer live as the host controls the pace, and compete on a leaderboard.
 
-Everything runs on **Cloudflare**: the frontend is a static Astro site on Cloudflare Pages; the game backend is a PartyServer Durable Object on a Cloudflare Worker, deployed with Wrangler; session lists are stored in **browser localStorage**.
+Everything runs on **Cloudflare**: the frontend is a static Astro site on Cloudflare Pages; the game backend is a PartyServer Durable Object on a Cloudflare Worker that runs on **our own** Cloudflare account (free plan), deployed with Wrangler; session lists are stored in **browser localStorage**.
 
 ## Core concepts
 
@@ -33,11 +33,23 @@ Everything runs on **Cloudflare**: the frontend is a static Astro site on Cloudf
 | Mid-session joins | Not allowed once first round starts |
 | Persistence | DO storage (SQLite) in production; local SQLite in `back/.wrangler/state` in local dev |
 
-## What's new in v0.4.0
+## What's new in v0.5.0
 
-- **Stack upgrade** — Astro 6, React 19, TypeScript 6, Tailwind CSS v4 (CSS-first config), Node.js ≥22.12
-- **Wine Answers Collection** — curated answer suggestions in the session creation form, powered by a dedicated Cloudflare KV Worker
-- **Admin dashboard** at `/admin` — manage the curated answer lists
+The hosted PartyKit platform shut down on 23 October 2026, and the game backend went with it. The backend already ran on Cloudflare Durable Objects, but inside PartyKit's Cloudflare account and through PartyKit's tooling. It now runs on PartyServer, in our own account.
+
+| | Before (0.4.0) | Now (0.5.0) |
+|---|---|---|
+| Server library | `partykit` (`implements Party.Server`) | `partyserver` (`extends Server`), the Cloudflare-maintained successor |
+| Where the backend runs | PartyKit's Cloudflare account (hosted platform) | Our own Cloudflare account (Workers free plan) |
+| Backend host | `<project>.<user>.partykit.dev` | `<name>.<subdomain>.workers.dev` |
+| Deploy | `npx partykit deploy`, through the PartyKit API | `npm --prefix back run deploy` (`wrangler deploy`), straight to Cloudflare |
+| Config | `partykit.json` at the repo root | `back/wrangler.jsonc` |
+| Local dev | `npx partykit dev` | `npm --prefix back run dev` (`wrangler dev`), same port 1999 |
+| Backend tests | none | integration tests running in the real Workers runtime |
+| Question timer | `alarm()` was never called, so answers were not auto-revealed | `onAlarm()` reveals answers when time runs out, and a test covers it |
+| Players and frontend | — | Unchanged (`partysocket`, same `/parties/main/:room` URL); only `PUBLIC_PARTYKIT_HOST` points at the new host |
+
+Upgrading a self-hosted 0.4.0 instance? Follow the [Deployment Guide](deployment-guide.md). The 0.4.0 docs are still available from the version menu.
 
 ## Who are you?
 
