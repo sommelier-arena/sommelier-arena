@@ -16,7 +16,7 @@ This page is the single reference for how Sommelier Arena is configured across t
 | **Backend (PartyServer Worker)** | `npm --prefix back run dev` `ws://localhost:1999` | `back` container (`wrangler dev`, exposed `:1999`) | Cloudflare Workers + Durable Objects |
 | **Wine Answers Worker** | `npx wrangler dev` `http://localhost:1998` (optional) | wine-answers container `http://localhost:1998` | Cloudflare Worker |
 | **Documentation** | Docusaurus dev `http://localhost:3002` | Docusaurus container `http://localhost:3002` | Cloudflare Pages (separate project) |
-| **DO storage** (`ctx.storage`) | ✅ Local SQLite in `.wrangler/state` (persists across restarts) | ⚠️ Inside the container (lost on `docker-compose down`) | ✅ SQLite per DO |
+| **DO storage** (`ctx.storage`) | ✅ Local SQLite in `back/.wrangler/state` (persists across restarts) | ⚠️ Inside the container (lost on `docker-compose down`) | ✅ SQLite per DO |
 | **Cloudflare KV** (`HOSTS_KV`) | ❌ Not bound | ❌ Not bound | ❌ Not bound (see note) |
 | **Cloudflare KV** (`WINE_ANSWERS_KV`) | ❌ Not available (worker uses file-based local KV in `.wrangler/state/`) | ❌ Not available (worker uses file-based local KV in `.wrangler/state/`) | ✅ Real KV namespace |
 | **Browser localStorage** | ✅ Works | ✅ Works | ✅ Works |
@@ -84,7 +84,7 @@ All layers in one view:
 | **Frontend** | `PUBLIC_WINE_ANSWERS_URL` | `front/.env.local` → `http://localhost:1998` | Docker build arg → `http://localhost:1998` | Cloudflare Pages env → `https://<worker>.workers.dev` |
 | **Frontend** | Serving | Astro dev server `:4321` | nginx container (mapped `4321:4321`) | Cloudflare Pages CDN |
 | **Backend** | PartyServer Worker | `npm --prefix back run dev` | `back` container running `wrangler dev` (exposed `:1999`) | Cloudflare Workers (Durable Objects) |
-| **Backend** | DO storage | Local SQLite in `.wrangler/state` (persists across restarts) | Inside the container (lost on `docker-compose down`) | SQLite (persistent across DO evictions) |
+| **Backend** | DO storage | Local SQLite in `back/.wrangler/state` (persists across restarts) | Inside the container (lost on `docker-compose down`) | SQLite (persistent across DO evictions) |
 | **Backend** | `HOSTS_KV` | Not bound in `back/wrangler.jsonc` in any environment. Session history is localStorage-only. |
 | **Wine Answers** | Serving | `npx wrangler dev` `:1998` (optional) | wine-answers container (mapped `1998:1998`) | Cloudflare Worker |
 | **Wine Answers** | `WINE_ANSWERS_KV` | File-based local KV (`.wrangler/state/`) — seeded via `npm run seed` | File-based local KV (`.wrangler/state/`) — seeded via `npm run seed` | Cloudflare KV namespace |

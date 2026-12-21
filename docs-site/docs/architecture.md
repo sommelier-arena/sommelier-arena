@@ -63,7 +63,7 @@ flowchart LR
 └── docker-compose.yml            ← Mode B: full-stack with `wrangler dev` in Docker
 ```
 
-> ⚠️ **After any backend change** (files under `back/`), run `npx wrangler deploy` (from repo root) or `npm --prefix back run deploy` to push to Cloudflare. The `proxy-worker` does not need redeployment for backend-only changes.
+> ⚠️ **After any backend change** (files under `back/`), run `npm --prefix back run deploy` to push to Cloudflare. The `proxy-worker` does not need redeployment for backend-only changes.
 
 ## Runtime communication
 

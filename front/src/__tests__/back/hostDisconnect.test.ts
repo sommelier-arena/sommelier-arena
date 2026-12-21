@@ -74,7 +74,7 @@ function createMockConnection(id: string) {
   return {
     id,
     send: vi.fn(),
-  } as unknown as import('partyserver').Connection;
+  } as unknown as Parameters<typeof handleRejoinHost>[2];
 }
 
 // Simulate the onClose logic from game.ts for the host connection

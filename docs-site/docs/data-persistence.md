@@ -185,8 +185,8 @@ npm run seed        # seeds http://localhost:1998 with secret "changeme"
 | DO eviction (idle) | ✅ restored on next connection | N/A (disabled) | ✅ unchanged |
 | Page refresh (host) | ✅ `rejoin_host` restores full state | N/A (disabled) | ✅ unchanged |
 | Page refresh (participant) | ✅ `rejoin_session { pseudonym }` restores state | — | ✅ unchanged |
-| `wrangler dev` restart (local dev) | ✅ persisted in `.wrangler/state` | N/A | ✅ unchanged |
-| `.wrangler/state` deleted / `docker-compose down` | ❌ cleared | — | ✅ unchanged |
+| `wrangler dev` restart (local dev) | ✅ persisted in `back/.wrangler/state` | N/A | ✅ unchanged |
+| `back/.wrangler/state` deleted / `docker-compose down` | ❌ cleared | — | ✅ unchanged |
 
 > **Note**: `npm --prefix back run dev` stores DO storage in local SQLite under `back/.wrangler/state`; in Docker it lives inside the `back` container. Production Cloudflare Workers use real SQLite-backed DO storage.
 
