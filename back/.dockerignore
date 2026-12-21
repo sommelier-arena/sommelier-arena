@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 *.log
+.wrangler
+__tests__

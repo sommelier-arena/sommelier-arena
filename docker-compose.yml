@@ -1,15 +1,14 @@
 services:
-  # ── Mode B: full-stack with PartyKit ─────────────────────────────────────────
+  # ── Mode B: full-stack in Docker ─────────────────────────────────────────────
   # Run with: docker-compose up --build
-  # For daily dev (Mode A), use: npx partykit dev + cd front && npm run dev
+  # For daily dev (Mode A), use: npm --prefix back run dev + cd front && npm run dev
 
   back:
     build:
-      # Build context is the repo root so both partykit.json and back/game.ts
-      # are accessible. The Dockerfile runs npm install inside the Linux container,
-      # avoiding the macOS vs Linux native binary conflict with workerd.
-      context: .
-      dockerfile: back/Dockerfile
+      # back/ is self-contained (wrangler.jsonc + sources). The Dockerfile runs
+      # npm ci inside the Linux container, avoiding the macOS vs Linux native
+      # binary conflict with workerd.
+      context: ./back
     ports:
       - '1999:1999'
     healthcheck:

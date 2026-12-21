@@ -15,7 +15,7 @@ sidebar_label: Tech Stack
 | UI Components | **@headlessui/react** | Accessible, unstyled primitives (combobox, dialog, etc.) |
 | State | **Zustand** | One store each for host and participant |
 | WebSockets | **PartySocket** (`partysocket`) | Drop-in wrapper with auto-reconnect |
-| Backend | **PartyKit** (Cloudflare Workers + Durable Objects) | One DO instance per game session |
+| Backend | **PartyServer** (`partyserver` on Cloudflare Workers + Durable Objects) | One DO instance per game session; deployed with Wrangler |
 | Persistence | **Durable Object storage** (SQLite-backed) | Game state survives DO eviction |
 | Session index | **Browser localStorage** | Host session list per device — `sommelier-arena-host-{hostId}` key (KV binding disabled; see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)) |
 | Wine answers | **Cloudflare KV** (`WINE_ANSWERS_KV` namespace) | Category → JSON array of curated answer strings |
@@ -33,7 +33,7 @@ sidebar_label: Tech Stack
 :::warning Deploy after backend changes
 Any edit to files under `back/` must be deployed to Cloudflare:
 ```bash
-npx partykit deploy   # from repo root
+npm --prefix back run deploy
 ```
 The `proxy-worker` does **not** need redeployment for backend-only changes.
 :::
@@ -41,13 +41,14 @@ The `proxy-worker` does **not** need redeployment for backend-only changes.
 
 ## Backend
 
-`back/` — PartyKit Durable Object game logic (`back/game.ts`). This is the real-time game server.
+`back/` — PartyServer Durable Object game logic (`GameSession extends Server` in `back/game.ts`), configured by `back/wrangler.jsonc`. This is the real-time game server.
 
-## Why PartyKit over plain Durable Objects?
+## Why PartyServer?
 
-| Concern | Plain DO | PartyKit |
-|---------|----------|----------|
-| WebSocket fan-out | Manual `this.state.getWebSockets()` | `this.room.broadcast()` |
-| Local dev | `wrangler dev` (requires auth) | `npx partykit dev` (no auth) |
-| Deploy | `wrangler deploy` | `npx partykit deploy` |
-| Free tier | Yes | Yes |
+| Concern | Plain DO | PartyServer |
+|---------|----------|-------------|
+| Rooms & routing | Hand-written `idFromName()` + fetch routing | `routePartykitRequest` → `/parties/main/:room` |
+| Connections & fan-out | Manual `this.ctx.getWebSockets()` | `getConnection()`, `broadcast()` |
+| Hibernation | Manual WebSocket hibernation API | Built in |
+| Tooling | `wrangler dev` / `wrangler deploy` | Same — standard Wrangler, runs in your own Cloudflare account |
+| Free tier | Yes (SQLite-backed DOs) | Yes |

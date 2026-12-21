@@ -29,6 +29,30 @@ jobs:
       - name: Run unit tests
         run: npm --prefix front test -- --reporter=verbose
 
+  back-tests:
+    name: Unit Tests (back)
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: back/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm --prefix back ci
+
+      - name: Typecheck backend
+        run: npm --prefix back run typecheck
+
+      # Runs the Worker + Durable Object inside workerd (Miniflare)
+      - name: Run backend tests
+        run: npm --prefix back test -- --reporter=verbose
+
   e2e-tests:
     name: E2E Tests (Playwright / Chromium)
     runs-on: ubuntu-latest
@@ -44,15 +68,16 @@ jobs:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: |
+            back/package-lock.json
             front/package-lock.json
             e2e/package-lock.json
 
-      # ── Backend: PartyKit dev server ──────────────────────────────────────────
-      - name: Install root dependencies (partykit)
-        run: npm ci
+      # ── Backend: PartyServer Worker (wrangler dev, back/wrangler.jsonc) ──────
+      - name: Install backend dependencies
+        run: npm --prefix back ci
 
-      - name: Start PartyKit backend
-        run: npx partykit dev --port 1999 &
+      - name: Start backend
+        run: npm --prefix back run dev &
 
       # ── Wine Answers Worker ───────────────────────────────────────────────────
       - name: Install wine-answers-worker dependencies
@@ -68,7 +93,7 @@ jobs:
       - name: Build frontend
         run: npm --prefix front run build
         env:
-          # Point the frontend bundle at the local PartyKit dev server
+          # Point the frontend bundle at the local backend (wrangler dev)
           PUBLIC_PARTYKIT_HOST: localhost:1999
           PUBLIC_WINE_ANSWERS_URL: http://localhost:1998
 
@@ -121,9 +146,9 @@ jobs:
           done
           curl -sSf http://localhost:3002/ || (echo "Docs site never became ready" && exit 1)
 
-      - name: Wait for PartyKit backend (port 1999)
+      - name: Wait for backend (port 1999)
         run: |
-          # PartyKit returns HTTP 404 at root (it's a WebSocket server — 404 is normal).
+          # The Worker returns HTTP 404 at root (it's a WebSocket server — 404 is normal).
           # Accept any HTTP response (status != "000") as "server is up".
           for i in $(seq 1 60); do
             status=$(curl -o /dev/null -s -w "%{http_code}" --max-time 2 http://localhost:1999/ 2>/dev/null || echo "000")

@@ -2,14 +2,22 @@
   "name": "sommelier-arena-back",
   "version": "2.0.0",
   "private": true,
-  "description": "PartyKit Durable Object backend for Sommelier Arena",
+  "type": "module",
+  "description": "PartyServer Durable Object backend for Sommelier Arena",
   "scripts": {
-    "dev": "cd .. && npx partykit dev --port 1999",
-    "deploy": "cd .. && npx partykit deploy"
+    "dev": "wrangler dev --port 1999",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^4.20240329.0",
-    "partykit": "^0.0.108",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  },
+  "dependencies": {
+    "partyserver": "^0.5.10"
   }
 }

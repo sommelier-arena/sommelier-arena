@@ -1,0 +1,18 @@
+// Sommelier Arena backend — PartyServer Worker + Durable Object.
+// Lives in back/ so it never shadows the wrangler.toml of sibling workers.
+// Deploy: `npm --prefix back run deploy`. Local dev: `npm --prefix back run dev` (port 1999).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sommelier-arena",
+  "main": "game.ts",
+  "compatibility_date": "2026-03-22",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    // Binding `Main` → served at /parties/main/:room (the front uses party: 'main')
+    "bindings": [{ "name": "Main", "class_name": "GameSession" }]
+  },
+  // SQLite-backed Durable Objects: available on the Workers free plan.
+  // Add a new entry here whenever a server class is added, renamed or removed.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameSession"] }],
+  "observability": { "enabled": true }
+}

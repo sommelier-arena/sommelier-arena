@@ -8,7 +8,7 @@
  * - join_session: participant joins the lobby
  * - rejoin_session: participant reconnects with stored pseudonym
  */
-import type * as Party from 'partykit/server';
+import type { Connection } from 'partyserver';
 import type { QuestionCategory, AnswerOption } from '../types';
 import type { GameContext } from '../game-context';
 import { MAX_PLAYERS, CATEGORY_PROMPTS } from '../constants';
@@ -18,16 +18,16 @@ import { buildRankings } from '../scoring';
 export async function handleCreateSession(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (ctx.wines.length > 0) {
     // Session already exists — re-attach if same hostId
-    const existingHostId = await ctx.room.storage.get<string>('hostId');
+    const existingHostId = await ctx.storage.get<string>('hostId');
     if (existingHostId && existingHostId === event.hostId) {
       ctx.hostConnectionId = sender.id;
       sender.send(JSON.stringify({
         type: 'session:created',
-        code: ctx.room.id,
+        code: ctx.name,
         hostId: existingHostId,
       }));
     } else {
@@ -93,12 +93,12 @@ export async function handleCreateSession(
   ctx.hostConnectionId = sender.id;
 
   await ctx.saveState();
-  await ctx.room.storage.put('hostId', hostId);
+  await ctx.storage.put('hostId', hostId);
   await ctx.upsertKvSession({ status: 'waiting' });
 
   sender.send(JSON.stringify({
     type: 'session:created',
-    code: ctx.room.id,
+    code: ctx.name,
     hostId,
   }));
 }
@@ -106,9 +106,9 @@ export async function handleCreateSession(
 export async function handleRejoinHost(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
-  const storedHostId = await ctx.room.storage.get<string>('hostId');
+  const storedHostId = await ctx.storage.get<string>('hostId');
   if (!storedHostId || storedHostId !== event.hostId) {
     sender.send(JSON.stringify({
       type: 'error',
@@ -123,14 +123,14 @@ export async function handleRejoinHost(
   // Cancel host disconnect grace period if active
   if (ctx.hostDisconnectedAt) {
     ctx.hostDisconnectedAt = null;
-    await ctx.room.storage.deleteAlarm();
+    await ctx.storage.deleteAlarm();
     await ctx.saveState();
   }
 
   sender.send(JSON.stringify({
     type: 'host:state_snapshot',
     phase: ctx.phase,
-    code: ctx.room.id,
+    code: ctx.name,
     hostId: storedHostId,
     wines: ctx.wines,
     participants: ctx.getLobbyParticipants(),
@@ -148,7 +148,7 @@ export async function handleRejoinHost(
 export async function handleJoinSession(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (ctx.wines.length === 0) {
     sender.send(JSON.stringify({
@@ -191,7 +191,7 @@ export async function handleJoinSession(
 
   ctx.participants.set(pseudonym, participant);
 
-  await ctx.room.storage.put(`participant:${pseudonym}`, {
+  await ctx.storage.put(`participant:${pseudonym}`, {
     id: participant.id,
     pseudonym: participant.pseudonym,
     score: participant.score,
@@ -205,7 +205,7 @@ export async function handleJoinSession(
     pseudonym,
   }));
 
-  ctx.broadcast('lobby:updated', {
+  ctx.broadcastEvent('lobby:updated', {
     participants: ctx.getLobbyParticipants(),
     count: ctx.participants.size,
   });
@@ -214,7 +214,7 @@ export async function handleJoinSession(
 export async function handleRejoinSession(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   const pseudonym = event.pseudonym as string;
   const participant = ctx.participants.get(pseudonym);
@@ -243,7 +243,7 @@ export async function handleRejoinSession(
   }));
 
   if (ctx.phase === 'waiting') {
-    ctx.broadcast('lobby:updated', {
+    ctx.broadcastEvent('lobby:updated', {
       participants: ctx.getLobbyParticipants(),
       count: ctx.participants.size,
     });
@@ -253,7 +253,7 @@ export async function handleRejoinSession(
 export async function handleUpdateSession(
   ctx: GameContext,
   event: Record<string, unknown>,
-  sender: Party.Connection,
+  sender: Connection,
 ): Promise<void> {
   if (ctx.phase !== 'waiting') {
     sender.send(JSON.stringify({
@@ -264,7 +264,7 @@ export async function handleUpdateSession(
     return;
   }
 
-  const storedHostId = await ctx.room.storage.get<string>('hostId');
+  const storedHostId = await ctx.storage.get<string>('hostId');
   if (!storedHostId || storedHostId !== ctx.hostId) {
     sender.send(JSON.stringify({
       type: 'error',
@@ -351,7 +351,7 @@ async function buildHostRevealData(
 
   const results: { pseudonym: string; points: number; totalScore: number }[] = [];
   for (const [, participant] of ctx.participants) {
-    const resp = await ctx.room.storage.get<{ optionId: string; correct: boolean; points: number }>(
+    const resp = await ctx.storage.get<{ optionId: string; correct: boolean; points: number }>(
       `response:${participant.id}:${question.id}`,
     );
     results.push({
@@ -378,7 +378,7 @@ async function buildParticipantRevealData(
   const correctOption = question.options.find((o) => o.correct);
   if (!correctOption) return null;
 
-  const resp = await ctx.room.storage.get<{ optionId: string; correct: boolean; points: number }>(
+  const resp = await ctx.storage.get<{ optionId: string; correct: boolean; points: number }>(
     `response:${pseudonym}:${question.id}`,
   );
   return {

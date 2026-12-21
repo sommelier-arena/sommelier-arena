@@ -6,7 +6,7 @@ Sommelier Arena is a real-time blind wine tasting quiz game (Kahoot-style). A ho
 
 | Directory | Role | Port |
 |-----------|------|------|
-| `back/` | PartyKit backend (Cloudflare Durable Object) — all game state | 1999 |
+| `back/` | PartyServer backend (Cloudflare Worker + Durable Object) — all game state | 1999 |
 | `front/` | Astro (static) + React islands + Zustand stores | 4321 |
 | `docs-site/` | Docusaurus documentation site | 3002 |
 | `e2e/` | Playwright E2E tests (run against Docker stack) | — |
@@ -15,10 +15,12 @@ Sommelier Arena is a real-time blind wine tasting quiz game (Kahoot-style). A ho
 
 ### Backend (`back/`)
 ```bash
-npx partykit dev --port 1999   # local dev server (run from repo root)
-npx partykit deploy            # deploy to Cloudflare (run from repo root)
+npm --prefix back run dev        # local dev server on :1999 (no Cloudflare login needed)
+npm --prefix back run deploy     # deploy to Cloudflare
+npm --prefix back test           # Vitest + @cloudflare/vitest-plugin (real Worker + DO in workerd)
+npm --prefix back run typecheck
 ```
-No separate test command — the backend has no unit tests; integration coverage is via e2e.
+Worker config: `back/wrangler.jsonc` (`main: game.ts`, DO binding `Main` → class `GameSession`). Local DO storage persists in `back/.wrangler/state`; delete it to reset sessions.
 
 ### Frontend (`front/`)
 ```bash
@@ -48,7 +50,7 @@ npm run test:ui                                   # interactive UI mode
 ## Architecture
 
 ### Backend
-All game state lives in a **PartyKit Durable Object** (`back/game.ts` — thin dispatcher). The DO wakes from eviction via `onStart()` and restores state from Durable Object storage. Business logic is split across focused modules (SRP):
+All game state lives in a **PartyServer Durable Object** (`GameSession extends Server` in `back/game.ts` — thin dispatcher). The Worker's default export routes `/parties/main/:room` to it with `routePartykitRequest` (room = 4-digit session code); anything else returns 404. The DO wakes from eviction via `onStart()` and restores state from Durable Object storage (`ctx.storage`); timer expiry and the host grace period fire through `onAlarm()`. Business logic is split across focused modules (SRP):
 
 - `back/handlers/session.ts` — `create_session`, `rejoin_host`, `join_session`, `rejoin_session`
 - `back/handlers/game-flow.ts` — all host control handlers + `submit_answer`
@@ -76,15 +78,15 @@ Astro pages (`/`, `/host`, `/play`) are static shells. All interactivity runs in
 Socket hooks (`useHostSocket`, `useParticipantSocket`) wire socket events to store actions. Each creates a `PartySocket` via `front/src/lib/socket.ts` connected to the session room (4-digit code). URL sync is handled by `useHostUrlSync` / `useParticipantUrlSync` in `front/src/hooks/useUrlSync.ts`. Rejoin credentials are stored in localStorage via `front/src/lib/rejoin.ts`.
 
 ### Networking
-- **Docker**: nginx at port 4321 (and port 80) proxies `/party/` WebSocket traffic to `back:1999`. Port 80 is also bound for backward-compat.
-- **Local dev**: set `PUBLIC_PARTYKIT_HOST=localhost:1999` in `front/.env`; run partykit dev and `npm run dev` independently.
+- **Docker**: nginx on port 4321 serves the static front only; the browser connects directly to the back container on `localhost:1999`.
+- **Local dev**: set `PUBLIC_PARTYKIT_HOST=localhost:1999` in `front/.env.local`; run `npm --prefix back run dev` and `npm run dev` independently.
 
 ### Shared types
 `front/src/types/events.ts` mirrors the payload shapes used in `back/handlers/`. Keep both in sync when changing event shapes.
 
 ## Playwright MCP
 
-`.vscode/mcp.json` configures the `@playwright/mcp` server. With the Docker stack running (`docker-compose up -d`), Copilot can use Playwright tools to navigate `http://localhost:4321`, interact with the host/participant UI, and observe real PartyKit WebSocket behaviour without a separate test run.
+`.vscode/mcp.json` configures the `@playwright/mcp` server. With the Docker stack running (`docker-compose up -d`), Copilot can use Playwright tools to navigate `http://localhost:4321`, interact with the host/participant UI, and observe real backend WebSocket behaviour without a separate test run.
 
 ## Key conventions
 
@@ -96,6 +98,6 @@ Socket hooks (`useHostSocket`, `useParticipantSocket`) wire socket events to sto
 - **Session DTO shape**: `create_session` expects `{ wines: [{ name, questions: [{ category, correctAnswer, distractors: [string, string, string] }] }] }`. Valid `category` values: `color`, `country`, `grape_variety`, `vintage_year`, `wine_name` (5 categories).
 - **Frontend component naming**: host-side components are prefixed `Host*` (e.g. `HostApp`, `HostLobby`, `HostQuestion`); participant-side use `Participant*` or descriptive names; shared UI lives in `components/common/`.
 - **E2E test tags**: tests are tagged `@smoke`, `@full`, or `@mobile`. Firefox/WebKit run `@smoke|@full`; mobile browsers run `@smoke|@mobile`; mobile-firefox runs `@smoke` only. Tag new tests appropriately.
-- **E2E workers**: Playwright is configured with `workers: 1` (sequential) because tests share real PartyKit Durable Object state. Do not enable parallelism.
+- **E2E workers**: Playwright is configured with `workers: 1` (sequential) because tests share real Durable Object state. Do not enable parallelism.
 - **No linter is configured** for this project — there is no `eslint` or `prettier` script to run.
 

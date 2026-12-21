@@ -23,7 +23,7 @@ export function buildQuestionPayload(ctx: GameContext): object {
 
 export async function broadcastQuestion(ctx: GameContext): Promise<void> {
   const payload = buildQuestionPayload(ctx);
-  ctx.room.broadcast(JSON.stringify({ type: 'game:question', ...payload }));
+  ctx.broadcast(JSON.stringify({ type: 'game:question', ...payload }));
   await ctx.startTimer();
 }
 
@@ -32,11 +32,11 @@ export function getLobbyParticipants(ctx: GameContext): string[] {
   return Array.from(ctx.participants.values()).map((p) => p.pseudonym);
 }
 
-export function broadcast(
+export function broadcastEvent(
   ctx: GameContext,
   type: string,
   data: object,
   exclude?: string[],
 ): void {
-  ctx.room.broadcast(JSON.stringify({ type, ...data }), exclude);
+  ctx.broadcast(JSON.stringify({ type, ...data }), exclude);
 }

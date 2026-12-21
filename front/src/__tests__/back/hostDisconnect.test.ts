@@ -24,27 +24,26 @@ vi.mock('../../../../back/scoring', () => ({
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function createMockRoom() {
+function createMockStorage() {
   return {
-    id: '1234',
-    storage: {
-      setAlarm: vi.fn(async () => {}),
-      deleteAlarm: vi.fn(async () => {}),
-      get: vi.fn(async (key: string) => {
-        if (key === 'hostId') return 'HOST-123';
-        return undefined;
-      }),
-      put: vi.fn(async () => {}),
-      list: vi.fn(async () => new Map()),
-    },
-    context: { bindings: {} },
+    setAlarm: vi.fn(async () => {}),
+    deleteAlarm: vi.fn(async () => {}),
+    get: vi.fn(async (key: string) => {
+      if (key === 'hostId') return 'HOST-123';
+      return undefined;
+    }),
+    put: vi.fn(async () => {}),
+    list: vi.fn(async () => new Map()),
   };
 }
 
 function createMockCtx(overrides?: Partial<GameContext>): GameContext {
-  const room = createMockRoom();
   const ctx: GameContext = {
-    room: room as unknown as GameContext['room'],
+    name: '1234',
+    storage: createMockStorage() as unknown as GameContext['storage'],
+    hostsKv: undefined,
+    getConnection: vi.fn(() => undefined),
+    broadcast: vi.fn(),
     wines: [{ name: 'Test Wine', questions: [] }] as any,
     phase: 'question_open',
     timerSeconds: 60,
@@ -58,7 +57,7 @@ function createMockCtx(overrides?: Partial<GameContext>): GameContext {
     timer: new TimerManager(),
     participants: new Map(),
     inFlightAnswers: new Map(),
-    broadcast: vi.fn(),
+    broadcastEvent: vi.fn(),
     broadcastQuestion: vi.fn(async () => {}),
     saveState: vi.fn(async () => {}),
     upsertKvSession: vi.fn(async () => {}),
@@ -75,7 +74,7 @@ function createMockConnection(id: string) {
   return {
     id,
     send: vi.fn(),
-  } as unknown as import('partykit/server').Connection;
+  } as unknown as Parameters<typeof handleRejoinHost>[2];
 }
 
 // Simulate the onClose logic from game.ts for the host connection
@@ -84,12 +83,12 @@ function simulateHostOnClose(ctx: GameContext) {
   if (ctx.phase !== 'waiting' && ctx.phase !== 'ended') {
     ctx.timer.clear();
     ctx.hostDisconnectedAt = Date.now();
-    void ctx.room.storage.setAlarm(Date.now() + 3_600_000);
+    void ctx.storage.setAlarm(Date.now() + 3_600_000);
     void ctx.saveState();
   }
 }
 
-// Simulate alarm() from game.ts
+// Simulate onAlarm() from game.ts
 async function simulateAlarm(ctx: GameContext) {
   if (ctx.hostDisconnectedAt && !ctx.hostConnectionId) {
     ctx.hostDisconnectedAt = null;
@@ -114,7 +113,7 @@ describe('Host disconnect grace period', () => {
 
     expect(ctx.hostConnectionId).toBeNull();
     expect(ctx.hostDisconnectedAt).toBeTypeOf('number');
-    expect(ctx.room.storage.setAlarm).toHaveBeenCalledOnce();
+    expect(ctx.storage.setAlarm).toHaveBeenCalledOnce();
     expect(ctx.saveState).toHaveBeenCalledOnce();
     expect(ctx.endGame).not.toHaveBeenCalled();
   });
@@ -132,7 +131,7 @@ describe('Host disconnect grace period', () => {
 
     expect(ctx.hostConnectionId).toBe('conn-rejoin');
     expect(ctx.hostDisconnectedAt).toBeNull();
-    expect(ctx.room.storage.deleteAlarm).toHaveBeenCalledOnce();
+    expect(ctx.storage.deleteAlarm).toHaveBeenCalledOnce();
     expect(ctx.saveState).toHaveBeenCalled();
   });
 
@@ -173,7 +172,7 @@ describe('Host disconnect grace period', () => {
 
     expect(ctx.hostConnectionId).toBeNull();
     expect(ctx.hostDisconnectedAt).toBeNull();
-    expect(ctx.room.storage.setAlarm).not.toHaveBeenCalled();
+    expect(ctx.storage.setAlarm).not.toHaveBeenCalled();
     expect(ctx.saveState).not.toHaveBeenCalled();
   });
 
@@ -185,7 +184,7 @@ describe('Host disconnect grace period', () => {
 
     expect(ctx.hostConnectionId).toBeNull();
     expect(ctx.hostDisconnectedAt).toBeNull();
-    expect(ctx.room.storage.setAlarm).not.toHaveBeenCalled();
+    expect(ctx.storage.setAlarm).not.toHaveBeenCalled();
     expect(ctx.saveState).not.toHaveBeenCalled();
   });
 

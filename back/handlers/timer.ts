@@ -10,12 +10,12 @@ import { scoreAnswer } from '../scoring';
 
 export async function startTimer(ctx: GameContext): Promise<void> {
   const onTick = (ms: number) => {
-    ctx.room.broadcast(JSON.stringify({ type: 'game:timer_tick', remainingMs: ms }));
+    ctx.broadcast(JSON.stringify({ type: 'game:timer_tick', remainingMs: ms }));
   };
   ctx.timer.start(ctx.timerSeconds, onTick, () => {});
 
   // Disk layer: authoritative alarm (survives DO eviction)
-  await ctx.room.storage.setAlarm(Date.now() + ctx.timer.remainingMs);
+  await ctx.storage.setAlarm(Date.now() + ctx.timer.remainingMs);
 }
 
 export async function handleTimerExpiry(ctx: GameContext): Promise<void> {
@@ -35,7 +35,7 @@ export async function handleTimerExpiry(ctx: GameContext): Promise<void> {
       : { correct: false, points: 0 };
     participant.score += points;
 
-    await ctx.room.storage.put(`response:${participant.id}:${question.id}`, {
+    await ctx.storage.put(`response:${participant.id}:${question.id}`, {
       optionId: answeredOptionId,
       correct: isCorrect,
       points,
@@ -43,7 +43,7 @@ export async function handleTimerExpiry(ctx: GameContext): Promise<void> {
 
     hostResults.push({ pseudonym: participant.pseudonym, points, totalScore: participant.score });
 
-    const conn = ctx.room.getConnection(participant.socketId);
+    const conn = ctx.getConnection(participant.socketId);
     conn?.send(JSON.stringify({
       type: 'game:answer_revealed',
       correctOptionId: correctOption.id,
@@ -54,7 +54,7 @@ export async function handleTimerExpiry(ctx: GameContext): Promise<void> {
 
   await ctx.saveState();
 
-  const hostConn = ctx.hostConnectionId ? ctx.room.getConnection(ctx.hostConnectionId) : null;
+  const hostConn = ctx.hostConnectionId ? ctx.getConnection(ctx.hostConnectionId) : null;
   hostConn?.send(JSON.stringify({
     type: 'game:answer_revealed',
     correctOptionId: correctOption.id,

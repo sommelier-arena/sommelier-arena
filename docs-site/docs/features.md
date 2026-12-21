@@ -67,7 +67,7 @@ The host sees a live list of which participants have answered (without revealing
 ## Persistence
 
 - **Production**: game state is stored in Durable Object storage (SQLite-backed). Sessions survive DO eviction — the host can close the browser and resume later.
-- **Local dev** (`npx partykit dev`): storage is in-memory only. Restarting the dev server clears all sessions.
+- **Local dev** (`npm --prefix back run dev`): storage is persisted in `back/.wrangler/state` across restarts; delete that folder to clear all sessions. In Docker, `docker-compose down` clears all sessions.
 - No session export or import.
 
 ## User Stories

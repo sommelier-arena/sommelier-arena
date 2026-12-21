@@ -1,4 +1,5 @@
-import type * as Party from 'partykit/server';
+import { Server, routePartykitRequest } from 'partyserver';
+import type { Connection, WSMessage } from 'partyserver';
 import type { SessionPhase, Wine, Participant, SessionListEntry, SavedState } from './types';
 export type { SessionPhase, Wine, Participant, SessionListEntry, SavedState };
 export type { QuestionCategory, AnswerOption, Question, ParticipantAnswer } from './types';
@@ -23,11 +24,18 @@ import {
 } from './handlers/game-flow';
 import { startTimer, handleTimerExpiry } from './handlers/timer';
 import { saveState, upsertKvSession, endGame } from './persistence';
-import { buildQuestionPayload, broadcastQuestion, getLobbyParticipants, broadcast } from './question';
+import { buildQuestionPayload, broadcastQuestion, getLobbyParticipants, broadcastEvent } from './question';
+
+/** Worker bindings (see wrangler.jsonc). HOSTS_KV is optional and unbound by default. */
+export interface Env {
+  Main: DurableObjectNamespace<GameSession>;
+  HOSTS_KV?: KVNamespace;
+}
 
 // ─── GameSession Durable Object ───────────────────────────────────────────────
+// Bound as `Main` → served at /parties/main/:room (one room per session code).
 
-export default class GameSession implements Party.Server, GameContext {
+export class GameSession extends Server<Env> implements GameContext {
   // ── In-memory state (restored from disk in onStart) ──────────────────────
   wines: Wine[] = [];
   phase: SessionPhase = 'waiting';
@@ -46,12 +54,18 @@ export default class GameSession implements Party.Server, GameContext {
   // Keyed by `${participantId}:${questionId}`
   inFlightAnswers = new Map<string, string>();
 
-  constructor(readonly room: Party.Room) {}
+  get storage(): DurableObjectStorage {
+    return this.ctx.storage;
+  }
+
+  get hostsKv(): KVNamespace | undefined {
+    return this.env.HOSTS_KV;
+  }
 
   // ── Restore persisted state when DO wakes ────────────────────────────────
 
   async onStart() {
-    const state = await this.room.storage.get<SavedState>('state');
+    const state = await this.storage.get<SavedState>('state');
     if (state) {
       this.wines = state.wines;
       this.phase = state.phase;
@@ -65,35 +79,34 @@ export default class GameSession implements Party.Server, GameContext {
     }
 
     // Restore participants from disk
-    const allKeys = await this.room.storage.list<Participant>();
+    const allKeys = await this.storage.list<Participant>({ prefix: 'participant:' });
     for (const [key, value] of allKeys) {
-      if (key.startsWith('participant:')) {
-        const pseudonym = key.slice('participant:'.length);
-        this.participants.set(pseudonym, {
-          ...value,
-          socketId: '',
-          connected: false,
-          answeredQuestions: new Set(Array.isArray((value as any).answeredQuestions)
-            ? (value as any).answeredQuestions
-            : []),
-        });
-      }
+      const pseudonym = key.slice('participant:'.length);
+      this.participants.set(pseudonym, {
+        ...value,
+        socketId: '',
+        connected: false,
+        answeredQuestions: new Set(Array.isArray((value as any).answeredQuestions)
+          ? (value as any).answeredQuestions
+          : []),
+      });
     }
   }
 
   // ── New connection ────────────────────────────────────────────────────────
 
-  onConnect(conn: Party.Connection) {
+  onConnect(conn: Connection) {
     conn.send(JSON.stringify({
       type: 'server:state_snapshot',
       phase: this.phase,
-      code: this.room.id,
+      code: this.name,
     }));
   }
 
   // ── Message dispatcher ────────────────────────────────────────────────────
 
-  async onMessage(message: string, sender: Party.Connection) {
+  async onMessage(sender: Connection, message: WSMessage) {
+    if (typeof message !== 'string') return;
     let event: { type: string; [key: string]: unknown };
     try {
       event = JSON.parse(message);
@@ -143,7 +156,7 @@ export default class GameSession implements Party.Server, GameContext {
 
   // ── Connection closed ─────────────────────────────────────────────────────
 
-  onClose(conn: Party.Connection) {
+  onClose(conn: Connection) {
     if (conn.id === this.hostConnectionId) {
       this.hostConnectionId = null;
       if (this.phase !== 'waiting' && this.phase !== 'ended') {
@@ -151,7 +164,7 @@ export default class GameSession implements Party.Server, GameContext {
         // Set a 1-hour alarm — if the host doesn't reconnect, the alarm ends it.
         this.timer.clear();
         this.hostDisconnectedAt = Date.now();
-        void this.room.storage.setAlarm(Date.now() + 3_600_000);
+        void this.storage.setAlarm(Date.now() + 3_600_000);
         void this.saveState();
       }
       return;
@@ -161,7 +174,7 @@ export default class GameSession implements Party.Server, GameContext {
       if (participant.socketId === conn.id) {
         participant.connected = false;
         if (this.phase === 'waiting') {
-          this.broadcast('lobby:updated', {
+          this.broadcastEvent('lobby:updated', {
             participants: this.getLobbyParticipants(),
             count: this.participants.size,
           });
@@ -173,7 +186,7 @@ export default class GameSession implements Party.Server, GameContext {
 
   // ── Alarm: authoritative timer expiry or host disconnect grace period ────
 
-  async alarm() {
+  async onAlarm() {
     if (this.hostDisconnectedAt && !this.hostConnectionId) {
       // Host grace period expired — end the game
       this.hostDisconnectedAt = null;
@@ -195,7 +208,18 @@ export default class GameSession implements Party.Server, GameContext {
   async broadcastQuestion(): Promise<void> { return broadcastQuestion(this); }
   buildQuestionPayload(): object { return buildQuestionPayload(this); }
   getLobbyParticipants(): string[] { return getLobbyParticipants(this); }
-  broadcast(type: string, data: object, exclude?: string[]): void {
-    return broadcast(this, type, data, exclude);
+  broadcastEvent(type: string, data: object, exclude?: string[]): void {
+    return broadcastEvent(this, type, data, exclude);
   }
 }
+
+// ─── Worker entry point ───────────────────────────────────────────────────────
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return (
+      (await routePartykitRequest(request, env)) ||
+      new Response('Not Found', { status: 404 })
+    );
+  },
+} satisfies ExportedHandler<Env>;

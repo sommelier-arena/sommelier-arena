@@ -1,18 +1,12 @@
-# Build context must be the repo root so partykit.json and back/game.ts are both accessible.
-# Example: docker build -f back/Dockerfile -t sommelier-arena-back .
+# Build context is back/ (self-contained: wrangler.jsonc, sources, dependencies).
+# Example: docker build -t sommelier-arena-back back
 #
-# partykit is installed in an isolated /pk directory to avoid macOS vs Linux native
-# binary conflicts — workerd ships platform-specific binaries that must be installed
-# on the target OS. uuid goes in /app/node_modules so partykit's bundler (esbuild)
-# can resolve it from back/game.ts during the build step.
-FROM node:20-slim
-WORKDIR /pk
-RUN npm install partykit
+# Dependencies are installed inside the Linux container: workerd ships
+# platform-specific binaries, so a macOS node_modules must never be copied in.
+FROM node:24-slim
 WORKDIR /app
-RUN echo '{"dependencies":{"uuid":"^9.0.0"}}' > package.json && npm install
-COPY partykit.json ./
-# Copy entire back/ directory so refactored modules (types.ts, utils.ts, etc.) are available
-COPY back/ ./back/
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
 EXPOSE 1999
-ENV PATH="/pk/node_modules/.bin:$PATH"
-CMD ["partykit", "dev", "--port", "1999"]
+CMD ["npx", "wrangler", "dev", "--port", "1999", "--ip", "0.0.0.0"]

@@ -12,7 +12,7 @@ Accepted
 
 ## Context
 
-Sommelier Arena is a real-time blind wine tasting quiz. The existing infrastructure uses **Cloudflare Durable Objects** (via PartyKit) to manage game sessions — each session is a stateful room with its own lifecycle, real-time WebSocket connections, and an in-memory state machine (`SessionPhase`). A **Cloudflare KV** namespace (`SOMMELIER_HOSTS`) was initially used as a lightweight host session index, but that binding has since been removed (free-plan incompatibility — see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history is now localStorage-only.
+Sommelier Arena is a real-time blind wine tasting quiz. The existing infrastructure uses **Cloudflare Durable Objects** (via PartyServer) to manage game sessions — each session is a stateful room with its own lifecycle, real-time WebSocket connections, and an in-memory state machine (`SessionPhase`). A **Cloudflare KV** namespace (`SOMMELIER_HOSTS`) can serve as a lightweight host session index, but it is not bound by default (see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history is localStorage-only.
 
 A new feature introduces a **shared wine answer collection**: reference data that hosts browse and select from when building tastings. The dataset spans five categories — color, region, grape variety, vintage year, and wine name — totalling roughly 200 entries. The data characteristics are fundamentally different from game session state:
 
@@ -57,7 +57,7 @@ A single globally-addressable DO would own all wine answer data, providing stron
 
 - **Strong consistency.** The DO's single-threaded execution model guarantees serialised writes — no lost updates, no race conditions.
 - **Atomic operations.** Reads and writes within a single DO request are transactional against its storage.
-- **Existing pattern.** The project already uses DOs via PartyKit, so the deployment infrastructure is in place.
+- **Existing pattern.** The project already uses DOs via PartyServer, so the deployment infrastructure is in place.
 
 **Cons:**
 
@@ -111,6 +111,6 @@ KV operations stay well within the free tier. With ~200 entries across 5 categor
 
 - **Full CRUD parity** with production — the same Worker code, the same KV API, the same request/response shapes.
 - **Persistent local state** across restarts, so seeded answers survive `wrangler dev` re-launches.
-- **No cloud dependency** for development — the entire stack (PartyKit dev server + Astro dev server + wine-answers Worker) runs locally without network calls to Cloudflare.
+- **No cloud dependency** for development — the entire stack (backend `wrangler dev` + Astro dev server + wine-answers Worker) runs locally without network calls to Cloudflare.
 
 The Docker Compose stack can optionally include the Worker for E2E testing against a fully integrated local environment.

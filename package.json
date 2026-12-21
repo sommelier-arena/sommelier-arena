@@ -16,8 +16,7 @@
   "homepage": "https://github.com/francoiducat/sommelier-arena#readme",
   "private": "true",
   "devDependencies": {
-    "@types/uuid": "^10.0.0",
-    "partykit": "^0.0.115"
+    "@types/uuid": "^10.0.0"
   },
   "dependencies": {
     "partysocket": "^1.1.16",
