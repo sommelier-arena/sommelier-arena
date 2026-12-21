@@ -69,8 +69,13 @@ const config: Config = {
           lastVersion: 'current',
           versions: {
             current: {
-              label: '0.4.0 — Wine Answers',
+              label: '0.5.0 — PartyServer',
               path: '/',
+            },
+            '0.4.0': {
+              label: '0.4.0 — Wine Answers (hosted PartyKit)',
+              path: '/v0.4.0',
+              banner: 'unmaintained',
             },
             '0.2.0': {
               label: '0.2.0 — PartyKit',

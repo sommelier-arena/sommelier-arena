@@ -6,7 +6,9 @@ sidebar_label: Tech Stack
 
 # Tech Stack
 
-## Production stack (v0.4.0)
+## Production stack (v0.5.0)
+
+Before 0.5.0, the backend ran on the hosted PartyKit platform (`partykit`, inside PartyKit's Cloudflare account). It now runs on PartyServer in our own Cloudflare account; see [What's new in v0.5.0](intro.md#whats-new-in-v050).
 
 | Layer | Technology | Notes |
 |-------|-----------|-------|
