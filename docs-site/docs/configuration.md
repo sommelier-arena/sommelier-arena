@@ -13,7 +13,7 @@ This page is the single reference for how Sommelier Arena is configured across t
 | | **Mode A — Local dev** | **Mode B — Docker** | **Production** |
 |---|---|---|---|
 | **Frontend** | Astro dev server `http://localhost:4321` | nginx container `http://localhost:4321` | Cloudflare Pages (CDN) |
-| **Backend (PartyServer Worker)** | `npx wrangler dev --port 1999` `ws://localhost:1999` | `back` container (`wrangler dev`, exposed `:1999`) | Cloudflare Workers + Durable Objects |
+| **Backend (PartyServer Worker)** | `npm --prefix back run dev` `ws://localhost:1999` | `back` container (`wrangler dev`, exposed `:1999`) | Cloudflare Workers + Durable Objects |
 | **Wine Answers Worker** | `npx wrangler dev` `http://localhost:1998` (optional) | wine-answers container `http://localhost:1998` | Cloudflare Worker |
 | **Documentation** | Docusaurus dev `http://localhost:3002` | Docusaurus container `http://localhost:3002` | Cloudflare Pages (separate project) |
 | **DO storage** (`ctx.storage`) | ✅ Local SQLite in `.wrangler/state` (persists across restarts) | ⚠️ Inside the container (lost on `docker-compose down`) | ✅ SQLite per DO |
@@ -46,7 +46,7 @@ cd front && cp .env.example .env.local
 The backend is a **PartyServer Durable Object** (`GameSession extends Server` in `back/game.ts`) served by a Cloudflare Worker. `ctx.storage` is the DO's built-in SQLite-backed storage. There is no separate database.
 
 Configuration comes from:
-- `wrangler.jsonc` (repo root) — Worker entry (`back/game.ts`), DO binding `Main` → `GameSession`, `new_sqlite_classes` migration, `nodejs_compat`, optional KV bindings
+- `back/wrangler.jsonc` — Worker entry (`game.ts`), DO binding `Main` → `GameSession`, `new_sqlite_classes` migration, `nodejs_compat`, optional KV bindings
 - `wrangler secret put` or CI secrets — production secrets (no `.env` file)
 
 | Storage key | Contents |
@@ -56,11 +56,11 @@ Configuration comes from:
 | `'participant:{pseudonym}'` | Participant state (score, answers) — keyed by `ADJECTIVE-NOUN` pseudonym |
 | `'response:{participantId}:{questionId}'` | Answer record for accurate scoring |
 
-- **Local**: `wrangler dev` persists storage in `.wrangler/state` across restarts; delete that folder to reset sessions.
+- **Local**: `wrangler dev` persists storage in `back/.wrangler/state` across restarts; delete that folder to reset sessions.
 - **Docker**: storage lives inside the `back` container; `docker-compose down` clears all sessions.
 - **Production**: SQLite-backed. `onStart()` in `back/game.ts` reads saved state when the DO wakes from cold storage.
 
-> `wrangler.jsonc` does not bind `HOSTS_KV`. Session history is **localStorage-only** everywhere. See [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled) for enabling instructions.
+> `back/wrangler.jsonc` does not bind `HOSTS_KV`. Session history is **localStorage-only** everywhere. See [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled) for enabling instructions.
 
 Copy `docs-site/.env.example` → `docs-site/.env`:
 
@@ -83,16 +83,16 @@ All layers in one view:
 | **Frontend** | `PUBLIC_PARTYKIT_HOST` | `front/.env.local` → `localhost:1999` | Docker build arg → `localhost:1999` | Cloudflare Pages env → `sommelier-arena.<your-subdomain>.workers.dev` |
 | **Frontend** | `PUBLIC_WINE_ANSWERS_URL` | `front/.env.local` → `http://localhost:1998` | Docker build arg → `http://localhost:1998` | Cloudflare Pages env → `https://<worker>.workers.dev` |
 | **Frontend** | Serving | Astro dev server `:4321` | nginx container (mapped `4321:4321`) | Cloudflare Pages CDN |
-| **Backend** | PartyServer Worker | `npx wrangler dev --port 1999` | `back` container running `wrangler dev` (exposed `:1999`) | Cloudflare Workers (Durable Objects) |
+| **Backend** | PartyServer Worker | `npm --prefix back run dev` | `back` container running `wrangler dev` (exposed `:1999`) | Cloudflare Workers (Durable Objects) |
 | **Backend** | DO storage | Local SQLite in `.wrangler/state` (persists across restarts) | Inside the container (lost on `docker-compose down`) | SQLite (persistent across DO evictions) |
-| **Backend** | `HOSTS_KV` | Not bound in `wrangler.jsonc` in any environment. Session history is localStorage-only. |
+| **Backend** | `HOSTS_KV` | Not bound in `back/wrangler.jsonc` in any environment. Session history is localStorage-only. |
 | **Wine Answers** | Serving | `npx wrangler dev` `:1998` (optional) | wine-answers container (mapped `1998:1998`) | Cloudflare Worker |
 | **Wine Answers** | `WINE_ANSWERS_KV` | File-based local KV (`.wrangler/state/`) — seeded via `npm run seed` | File-based local KV (`.wrangler/state/`) — seeded via `npm run seed` | Cloudflare KV namespace |
 | **Wine Answers** | `ADMIN_SECRET` | Set in `.dev.vars` or env | Docker env var | `wrangler secret put ADMIN_SECRET` |
 | **Docs** | Serving | Docusaurus dev `:3002` | nginx container (mapped `3002:80`) | Cloudflare Pages (`/docs`) |
 | **Docs** | `DOCS_BASE_URL` | `/` | `/docs` | `/docs` |
 | **Proxy Worker** | `DOCS_ORIGIN` | N/A | N/A | Injected via Wrangler `--var` or Worker env |
-| **Deployment** | Command | `npx wrangler dev --port 1999` | `docker-compose up --build` | `git push` (Pages) + `npx wrangler deploy` (backend, repo root) + `npx wrangler deploy` (workers) |
+| **Deployment** | Command | `npm --prefix back run dev` | `docker-compose up --build` | `git push` (Pages) + `npm --prefix back run deploy` (backend) + `npx wrangler deploy` (workers) |
 
 ---
 
@@ -151,7 +151,7 @@ The Playwright E2E tests run against the Docker stack (Mode B). Without nginx:
 
 Works identically in all environments. Managed by `front/src/lib/sessionStorage.ts`.
 
-> ⚠️ **Session history note**: `wrangler.jsonc` does not bind `HOSTS_KV`. Session history is
+> ⚠️ **Session history note**: `back/wrangler.jsonc` does not bind `HOSTS_KV`. Session history is
 > **localStorage-only** in all environments — local dev, Docker, and production. Use the 🗑
 > button in the Host Dashboard to clean up stale sessions.
 
@@ -164,7 +164,7 @@ Works identically in all environments. Managed by `front/src/lib/sessionStorage.
 | `'participant:{pseudonym}'` | Participant state (score, answers) — keyed by their ADJECTIVE-NOUN pseudonym |
 | `'response:{participantId}:{questionId}'` | Answer record for accurate scoring |
 
-- **Local**: persisted in `.wrangler/state` across `wrangler dev` restarts; delete that folder to reset sessions.
+- **Local**: persisted in `back/.wrangler/state` across `wrangler dev` restarts; delete that folder to reset sessions.
 - **Docker**: inside the `back` container; `docker-compose down` clears all sessions.
 - **Production**: SQLite-backed. `onStart()` in `back/game.ts` reads saved state when the DO wakes from cold storage.
 
@@ -203,5 +203,5 @@ npx docusaurus serve  # serves at http://localhost:3000/
 | `http://localhost:3002/docs` refuses connection | Serve script not running | Run `npm run serve:docs` |
 | "Your site did not load properly" banner | Opened `build/index.html` with `file://` | Use `npm run serve:docs` instead |
 | Session history missing after `docker-compose down` | Expected in Docker — DO storage lives in the container | Use localStorage; no fix needed |
-| Participant can't rejoin after `.wrangler/state` was deleted or the Docker stack was recreated | DO storage reset | Expected; restart the session |
+| Participant can't rejoin after `back/.wrangler/state` was deleted or the Docker stack was recreated | DO storage reset | Expected; restart the session |
 | Session list only shows in one browser | KV not available locally | Expected; localStorage is per-browser |

@@ -31,7 +31,7 @@ Everything runs on **Cloudflare**: the frontend is a static Astro site on Cloudf
 | Scoring | 100 pts correct · 0 pts wrong/unanswered |
 | Answer changing | Allowed until host reveals — no first-tap lock |
 | Mid-session joins | Not allowed once first round starts |
-| Persistence | DO storage (SQLite) in production; local SQLite in `.wrangler/state` in local dev |
+| Persistence | DO storage (SQLite) in production; local SQLite in `back/.wrangler/state` in local dev |
 
 ## What's new in v0.4.0
 

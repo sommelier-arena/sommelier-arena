@@ -33,7 +33,7 @@ sidebar_label: Tech Stack
 :::warning Deploy after backend changes
 Any edit to files under `back/` must be deployed to Cloudflare:
 ```bash
-npx wrangler deploy   # from repo root
+npm --prefix back run deploy
 ```
 The `proxy-worker` does **not** need redeployment for backend-only changes.
 :::
@@ -41,7 +41,7 @@ The `proxy-worker` does **not** need redeployment for backend-only changes.
 
 ## Backend
 
-`back/` — PartyServer Durable Object game logic (`GameSession extends Server` in `back/game.ts`), configured by the root `wrangler.jsonc`. This is the real-time game server.
+`back/` — PartyServer Durable Object game logic (`GameSession extends Server` in `back/game.ts`), configured by `back/wrangler.jsonc`. This is the real-time game server.
 
 ## Why PartyServer?
 

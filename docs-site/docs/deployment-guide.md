@@ -28,7 +28,7 @@ flowchart LR
 ## Summary of services
 
 - Frontend: Cloudflare Pages (front/)
-- Backend: PartyServer Worker + Durable Object (back/, root `wrangler.jsonc`) — deployed with `npx wrangler deploy`
+- Backend: PartyServer Worker + Durable Object (`back/`, config `back/wrangler.jsonc`) — deployed with `npm --prefix back run deploy`
 - Wine Answers Worker: Cloudflare Worker (wine-answers-worker/) — deployed with `npx wrangler deploy`
 - Docs: Cloudflare Pages (docs-site/)
 - Proxy Worker: Cloudflare Worker (proxy-worker/index.ts) — deploy with Wrangler
@@ -41,32 +41,32 @@ flowchart LR
 
 ## Backend (PartyServer Worker)
 
-The backend is a Cloudflare Worker (`back/game.ts`) configured by the root `wrangler.jsonc`: Durable Object binding `Main` → class `GameSession`, migration `v1` with `new_sqlite_classes: ["GameSession"]`, `nodejs_compat`.
+The backend is a Cloudflare Worker (`back/game.ts`) configured by `back/wrangler.jsonc`: Durable Object binding `Main` → class `GameSession`, migration `v1` with `new_sqlite_classes: ["GameSession"]`, `nodejs_compat`.
 
 Deploy:
 
 ```bash
-# From repo root
+cd back
 npx wrangler login    # authenticate (first time)
-npx wrangler deploy
+npx wrangler deploy   # or, from repo root: npm --prefix back run deploy
 ```
 
 Notes:
 - The Worker is published to your own Cloudflare account at `https://sommelier-arena.<your-subdomain>.workers.dev`. WebSocket rooms are served at `/parties/main/:room` (room = 4-digit session code); any other path returns 404.
 - SQLite-backed Durable Objects run on the **Workers free plan**.
-- When adding, renaming or removing a Durable Object class, add a new entry to `migrations` in `wrangler.jsonc`.
+- When adding, renaming or removing a Durable Object class, add a new entry to `migrations` in `back/wrangler.jsonc`.
 - In CI, `npx wrangler deploy` authenticates with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` env vars.
 
 ### HOSTS_KV (not bound)
 
-`wrangler.jsonc` does **not** declare a `HOSTS_KV` binding. Session history lives in browser
+`back/wrangler.jsonc` does **not** declare a `HOSTS_KV` binding. Session history lives in browser
 `localStorage` (the primary mechanism — all reads and writes go through the browser first). The
 backend reads `env.HOSTS_KV` and silently skips KV writes when the binding is absent.
 
 > **To enable HOSTS_KV** (works on the free plan):
-> 1. `npx wrangler kv namespace create HOSTS_KV`
-> 2. Add `"kv_namespaces": [{ "binding": "HOSTS_KV", "id": "<id>" }]` to `wrangler.jsonc`.
-> 3. `npx wrangler deploy`
+> 1. `cd back && npx wrangler kv namespace create HOSTS_KV`
+> 2. Add `"kv_namespaces": [{ "binding": "HOSTS_KV", "id": "<id>" }]` to `back/wrangler.jsonc`.
+> 3. `npm --prefix back run deploy`
 
 ## Cloudflare KV (WINE_ANSWERS_KV)
 
@@ -171,14 +171,14 @@ curl -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE_ID}/workers/rout
 
 The deployment sequence is the same regardless of your hosting provider:
 
-1. **Deploy backend** (Cloudflare Worker, `npx wrangler deploy`).
+1. **Deploy backend** (Cloudflare Worker, `npm --prefix back run deploy`).
 2. **Build and deploy docs** site.
 3. **Build frontend** with `PUBLIC_PARTYKIT_HOST` baked in, then deploy to your static host.
 4. **Deploy proxy worker** (if applicable) with the docs origin URL injected.
 
 The example below uses **Cloudflare** (Pages + Workers + Wrangler). Adapt the deploy commands for your provider — the build steps and environment variable injection are identical.
 
-> **Other providers:** Replace `npx wrangler pages publish` with `vercel --prod` (Vercel), `netlify deploy --prod` (Netlify), or your provider's CLI. The backend deploy step (`npx wrangler deploy`) is the same everywhere.
+> **Other providers:** Replace `npx wrangler pages publish` with `vercel --prod` (Vercel), `netlify deploy --prod` (Netlify), or your provider's CLI. The backend deploy step (`npm --prefix back run deploy`) is the same everywhere.
 
 Save as `.github/workflows/deploy.yml` (manual trigger — adapt for push-to-main):
 
@@ -204,12 +204,12 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install root dependencies
-        run: npm ci
+      - name: Install backend dependencies
+        run: npm --prefix back ci
 
-      # 1. Deploy backend Worker (wrangler.jsonc at repo root)
+      # 1. Deploy backend Worker (back/wrangler.jsonc)
       - name: Deploy backend
-        run: npx wrangler deploy
+        run: npm --prefix back run deploy
 
       - name: Deploy Wine Answers Worker
         run: |

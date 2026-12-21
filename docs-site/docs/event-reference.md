@@ -171,7 +171,7 @@ Sent to participant on `rejoin_session`.
 
 ### `sessions:list`
 
-> ⚠️ **Not currently active** — requires a `HOSTS_KV` binding in `wrangler.jsonc`, which is
+> ⚠️ **Not currently active** — requires a `HOSTS_KV` binding in `back/wrangler.jsonc`, which is
 > not bound by default. Session history is served from `localStorage` on the client. See
 > [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled) for details.
 

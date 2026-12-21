@@ -18,22 +18,18 @@ Three development modes depending on what you're testing.
 Best for feature work. No Docker needed.
 
 ```bash
-# Terminal 1 — backend Worker (port 1999), from repo root
-npx wrangler dev --port 1999
-# or
+# Terminal 1 — backend Worker (port 1999)
 npm --prefix back run dev
 ```
 
 :::tip No Cloudflare account needed for local dev
-`npx wrangler dev` runs the Worker and its Durable Object **locally** in workerd (Miniflare) — no Cloudflare login required. Durable Object storage is persisted in `.wrangler/state` across restarts; delete that folder to reset sessions. Note: Cloudflare KV (`HOSTS_KV`) is **not bound** (see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history comes from browser localStorage only.
+`wrangler dev` runs the Worker and its Durable Object **locally** in workerd (Miniflare) — no Cloudflare login required. Durable Object storage is persisted in `back/.wrangler/state` across restarts; delete that folder to reset sessions. Note: Cloudflare KV (`HOSTS_KV`) is **not bound** (see [Data Persistence](./data-persistence.md#cloudflare-kv--hosts_kv-disabled)); session history comes from browser localStorage only.
 :::
 
 :::warning After any backend change — redeploy!
 Whenever you modify files under `back/` (`game.ts`, `utils.ts`, `constants.ts`, etc.), you must redeploy to Cloudflare for the changes to take effect in production:
 
 ```bash
-npx wrangler deploy   # from repo root
-# or
 npm --prefix back run deploy
 ```
 

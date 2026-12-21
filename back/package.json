@@ -5,8 +5,8 @@
   "type": "module",
   "description": "PartyServer Durable Object backend for Sommelier Arena",
   "scripts": {
-    "dev": "cd .. && npx wrangler dev --port 1999",
-    "deploy": "cd .. && npx wrangler deploy",
+    "dev": "wrangler dev --port 1999",
+    "deploy": "wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },
@@ -14,6 +14,10 @@
     "@cloudflare/vitest-plugin": "^1.13.0",
     "@cloudflare/workers-types": "^4.20240329.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "wrangler": "^4.176.0"
+  },
+  "dependencies": {
+    "partyserver": "^0.5.10"
   }
 }

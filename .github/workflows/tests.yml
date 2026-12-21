@@ -41,15 +41,9 @@ jobs:
         with:
           node-version: '24'
           cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            back/package-lock.json
+          cache-dependency-path: back/package-lock.json
 
-      # Root holds partyserver + wrangler (imported by back/game.ts)
-      - name: Install root dependencies
-        run: npm ci
-
-      - name: Install backend test dependencies
+      - name: Install backend dependencies
         run: npm --prefix back ci
 
       - name: Typecheck backend
@@ -74,15 +68,16 @@ jobs:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: |
+            back/package-lock.json
             front/package-lock.json
             e2e/package-lock.json
 
-      # ── Backend: PartyServer Worker (wrangler dev) ───────────────────────────
-      - name: Install root dependencies (partyserver + wrangler)
-        run: npm ci
+      # ── Backend: PartyServer Worker (wrangler dev, back/wrangler.jsonc) ──────
+      - name: Install backend dependencies
+        run: npm --prefix back ci
 
       - name: Start backend
-        run: npx wrangler dev --port 1999 &
+        run: npm --prefix back run dev &
 
       # ── Wine Answers Worker ───────────────────────────────────────────────────
       - name: Install wine-answers-worker dependencies

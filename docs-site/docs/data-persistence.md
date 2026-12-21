@@ -36,7 +36,7 @@ interface SavedState {
 
 ## Cloudflare KV — HOSTS_KV (disabled)
 
-> ⚠️ **`HOSTS_KV` is not bound by default.** `wrangler.jsonc` declares no `kv_namespaces`
+> ⚠️ **`HOSTS_KV` is not bound by default.** `back/wrangler.jsonc` declares no `kv_namespaces`
 > entry. Session history is stored in `localStorage` only.
 >
 > The backend reads `env.HOSTS_KV`; `upsertKvSession()` in `back/persistence.ts` silently
@@ -47,7 +47,7 @@ When bound, KV holds the **host sessions index** — a list of all sessions crea
 ### KV namespace (for reference)
 
 Name: `SOMMELIER_HOSTS`  
-Binding key (when enabled): `HOSTS_KV` in `wrangler.jsonc`
+Binding key (when enabled): `HOSTS_KV` in `back/wrangler.jsonc`
 
 ### KV key / value format (for reference)
 
@@ -72,17 +72,17 @@ host:TANNIC-FALCON
 
 ### Enabling HOSTS_KV (works on the free plan)
 
-1. Create the namespace (from repo root):
+1. Create the namespace (from `back/`):
    ```bash
    npx wrangler kv namespace create HOSTS_KV
    ```
-2. Add the binding to `wrangler.jsonc`:
+2. Add the binding to `back/wrangler.jsonc`:
    ```jsonc
    "kv_namespaces": [{ "binding": "HOSTS_KV", "id": "<id>" }]
    ```
 3. Deploy:
    ```bash
-   npx wrangler deploy
+   npm --prefix back run deploy
    ```
 
 ### Inspecting KV data (production)
@@ -113,7 +113,7 @@ npx wrangler kv key get "color" --binding=WINE_ANSWERS_KV --local
 npx wrangler kv key get "grape_variety" --binding=WINE_ANSWERS_KV --local
 ```
 
-> HOSTS_KV (SOMMELIER_HOSTS) belongs to the backend Worker (root `wrangler.jsonc`) and is not bound by default — see [Cloudflare KV — HOSTS_KV (disabled)](#cloudflare-kv--hosts_kv-disabled) above.
+> HOSTS_KV (SOMMELIER_HOSTS) belongs to the backend Worker (`back/wrangler.jsonc`) and is not bound by default — see [Cloudflare KV — HOSTS_KV (disabled)](#cloudflare-kv--hosts_kv-disabled) above.
 
 ### Inspect production KV
 
@@ -188,7 +188,7 @@ npm run seed        # seeds http://localhost:1998 with secret "changeme"
 | `wrangler dev` restart (local dev) | ✅ persisted in `.wrangler/state` | N/A | ✅ unchanged |
 | `.wrangler/state` deleted / `docker-compose down` | ❌ cleared | — | ✅ unchanged |
 
-> **Note**: `npx wrangler dev` stores DO storage in local SQLite under `.wrangler/state`; in Docker it lives inside the `back` container. Production Cloudflare Workers use real SQLite-backed DO storage.
+> **Note**: `npm --prefix back run dev` stores DO storage in local SQLite under `back/.wrangler/state`; in Docker it lives inside the `back` container. Production Cloudflare Workers use real SQLite-backed DO storage.
 
 ## localStorage (browser)
 

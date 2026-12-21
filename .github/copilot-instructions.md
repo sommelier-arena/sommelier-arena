@@ -15,12 +15,12 @@ Sommelier Arena is a real-time blind wine tasting quiz game (Kahoot-style). A ho
 
 ### Backend (`back/`)
 ```bash
-npx wrangler dev --port 1999     # local dev server (run from repo root; no Cloudflare login needed)
-npx wrangler deploy              # deploy to Cloudflare (run from repo root)
+npm --prefix back run dev        # local dev server on :1999 (no Cloudflare login needed)
+npm --prefix back run deploy     # deploy to Cloudflare
 npm --prefix back test           # Vitest + @cloudflare/vitest-plugin (real Worker + DO in workerd)
 npm --prefix back run typecheck
 ```
-Worker config: root `wrangler.jsonc` (`main: back/game.ts`, DO binding `Main` → class `GameSession`). Local DO storage persists in `.wrangler/state`; delete it to reset sessions.
+Worker config: `back/wrangler.jsonc` (`main: game.ts`, DO binding `Main` → class `GameSession`). Local DO storage persists in `back/.wrangler/state`; delete it to reset sessions.
 
 ### Frontend (`front/`)
 ```bash
@@ -79,7 +79,7 @@ Socket hooks (`useHostSocket`, `useParticipantSocket`) wire socket events to sto
 
 ### Networking
 - **Docker**: nginx on port 4321 serves the static front only; the browser connects directly to the back container on `localhost:1999`.
-- **Local dev**: set `PUBLIC_PARTYKIT_HOST=localhost:1999` in `front/.env.local`; run `npx wrangler dev --port 1999` and `npm run dev` independently.
+- **Local dev**: set `PUBLIC_PARTYKIT_HOST=localhost:1999` in `front/.env.local`; run `npm --prefix back run dev` and `npm run dev` independently.
 
 ### Shared types
 `front/src/types/events.ts` mirrors the payload shapes used in `back/handlers/`. Keep both in sync when changing event shapes.

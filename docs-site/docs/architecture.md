@@ -25,6 +25,7 @@ flowchart LR
 /
 ├── back/                         ← PartyServer backend (Worker + Durable Object)
 │   ├── game.ts                   ← Worker entry + GameSession DO — thin dispatcher to handlers
+│   ├── wrangler.jsonc            ← backend Worker config: DO binding Main → GameSession (no KV binding — see data-persistence.md)
 │   ├── __tests__/                ← Vitest + @cloudflare/vitest-plugin (real Worker + DO)
 │   ├── game-context.ts           ← GameContext interface
 │   ├── types.ts                  ← exported types & interfaces
@@ -58,8 +59,7 @@ flowchart LR
 │   └── index.ts                  ← Cloudflare Worker: routes /docs/* to docs Pages
 ├── wine-answers-worker/          ← Cloudflare Worker: curated wine answer suggestions (KV-backed)
 │   └── index.ts                  ← GET/POST/DELETE endpoints for answer collections
-├── wrangler.jsonc                ← backend Worker config: DO binding Main → GameSession (no KV binding — see data-persistence.md)
-├── package.json                  ← root: partyserver + partysocket + wrangler
+├── package.json                  ← root: partysocket
 └── docker-compose.yml            ← Mode B: full-stack with `wrangler dev` in Docker
 ```
 
@@ -142,7 +142,7 @@ Static hosting means **zero server cost** for serving pages and **instant page l
 
 | | Mode A (wrangler dev) | Mode B (docker) |
 |--|--|--|
-| Backend | `npx wrangler dev --port 1999` on `:1999` (storage persisted in `.wrangler/state`) | `back` Docker container running `wrangler dev` on `:1999` (storage lost on `docker-compose down`) |
+| Backend | `npm --prefix back run dev` on `:1999` (storage persisted in `back/.wrangler/state`) | `back` Docker container running `wrangler dev` on `:1999` (storage lost on `docker-compose down`) |
 | Frontend | `npm run dev` on `:4321` | nginx on `:4321` |
 | Docs | `cd docs-site && npm start` | Docker container on `:3002` |
 | Wine Answers | Not running (or `npx wrangler dev` on `:1998`) | `wine-answers` Docker container on `:1998` |

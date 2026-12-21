@@ -1,9 +1,10 @@
 // Sommelier Arena backend — PartyServer Worker + Durable Object.
-// Deploy from the repo root: `npx wrangler deploy`. Local dev: `npx wrangler dev --port 1999`.
+// Lives in back/ so it never shadows the wrangler.toml of sibling workers.
+// Deploy: `npm --prefix back run deploy`. Local dev: `npm --prefix back run dev` (port 1999).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sommelier-arena",
-  "main": "back/game.ts",
+  "main": "game.ts",
   "compatibility_date": "2026-03-22",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": {
