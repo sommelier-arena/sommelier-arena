@@ -69,7 +69,7 @@ const config: Config = {
           lastVersion: 'current',
           versions: {
             current: {
-              label: '0.5.0 — PartyServer',
+              label: '0.5.1 — PartyServer',
               path: '/',
             },
             '0.4.0': {
