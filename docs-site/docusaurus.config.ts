@@ -72,6 +72,11 @@ const config: Config = {
               label: '0.5.1 — PartyServer',
               path: '/',
             },
+            '0.5.0': {
+              label: '0.5.0 — PartyServer',
+              path: '/v0.5.0',
+              banner: 'none',
+            },
             '0.4.0': {
               label: '0.4.0 — Wine Answers (hosted PartyKit)',
               path: '/v0.4.0',
