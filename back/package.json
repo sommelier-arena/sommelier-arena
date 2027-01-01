@@ -19,5 +19,8 @@
   },
   "dependencies": {
     "partyserver": "^0.5.10"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }
