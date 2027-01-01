@@ -12,9 +12,9 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
-    "@astrojs/react": "^5.0.4",
+    "@astrojs/react": "^7.1.13",
     "@headlessui/react": "^2.2.10",
-    "astro": "^6.1.10",
+    "astro": "^7.5.8",
     "partysocket": "^1.1.18",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
