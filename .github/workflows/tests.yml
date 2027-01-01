@@ -53,6 +53,30 @@ jobs:
       - name: Run backend tests
         run: npm --prefix back test -- --reporter=verbose
 
+  wine-answers-tests:
+    name: Unit Tests (wine-answers-worker)
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: wine-answers-worker/package-lock.json
+
+      - name: Install wine-answers-worker dependencies
+        run: npm --prefix wine-answers-worker ci
+
+      - name: Typecheck wine-answers-worker
+        run: npm --prefix wine-answers-worker run typecheck
+
+      # Runs the Worker inside workerd (Miniflare) with a local KV namespace
+      - name: Run wine-answers-worker tests
+        run: npm --prefix wine-answers-worker test -- --reporter=verbose
+
   e2e-tests:
     name: E2E Tests (Playwright / Chromium)
     runs-on: ubuntu-latest
