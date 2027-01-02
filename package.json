@@ -2,7 +2,10 @@
   "name": "sommelier-arena",
   "version": "1.0.0",
   "description": "",
-  "scripts": {},
+  "scripts": {
+    "release:prepare": "node scripts/release.mjs prepare",
+    "test:release": "node --test scripts/release.test.mjs"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/francoiducat/sommelier-arena.git"
