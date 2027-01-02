@@ -90,7 +90,7 @@ Socket hooks (`useHostSocket`, `useParticipantSocket`) wire socket events to sto
 
 ## Key conventions
 
-- **Releases**: follow the provider-neutral release process in the root [`RELEASE_PROCESS.md`](../RELEASE_PROCESS.md). Keep the SemVer tag, GitHub Release, Docusaurus archive, and public deployment in sync; do not claim a release is published until each required step is verified.
+- **Releases**: follow the root [`RELEASE_PROCESS.md`](../RELEASE_PROCESS.md). CI creates the tag and the GitHub Release; do not create them by hand.
 
 - **Separation of concerns**: `back/game.ts` = thin dispatcher; `back/handlers/` = all rules; `back/persistence.ts` = storage. Never put business logic in the dispatcher.
 - **Option positions**: answer options are shuffled at session creation; clients learn the correct `optionId` only on `game:answer_revealed`.

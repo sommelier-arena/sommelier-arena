@@ -77,6 +77,26 @@ jobs:
       - name: Run wine-answers-worker tests
         run: npm --prefix wine-answers-worker test -- --reporter=verbose
 
+  release-script-tests:
+    name: Release script
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install docs-site dependencies
+        run: npm --prefix docs-site ci
+
+      - name: Run release script tests
+        run: npm run test:release
+
   e2e-tests:
     name: E2E Tests (Playwright / Chromium)
     runs-on: ubuntu-latest
@@ -211,3 +231,23 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report/
           retention-days: 7
+
+  # Publishes the version on display in the docs when it has no tag yet.
+  # See RELEASE_PROCESS.md.
+  release:
+    name: Publish the release
+    if: github.ref == 'refs/heads/main'
+    needs: [unit-tests, back-tests, wine-answers-tests, release-script-tests, e2e-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create the tag and the GitHub Release
+        run: node scripts/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
