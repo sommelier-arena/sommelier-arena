@@ -4,7 +4,7 @@ Merging a pull request that changes the version publishes it. Other merges publi
 
 ## Publish a version
 
-1. On a branch from the latest `main`, with the docs dependencies installed (`npm --prefix docs-site ci`):
+1. On a branch from the latest `main`, with the tags (`git fetch --tags`) and the docs dependencies (`npm --prefix docs-site ci`):
 
    ```bash
    npm run release:prepare 0.5.3                  # fixes, maintenance, dependencies
@@ -23,6 +23,8 @@ On `main`, when every test job is green, CI creates the tag and the GitHub Relea
 | New features | `0.5.3` → `0.6.0` | archived under `/docs/v0.5.3/` |
 | Deliberate break | `0.6.0` → `1.0.0` | archived under `/docs/v0.6.0/` |
 
+Archives are taken from the published tag, so docs already written for the next version stay out of them.
+
 The product version is the `current` label in `docs-site/docusaurus.config.ts`. The `version` fields of the `package.json` files are not used.
 
 ## Check
@@ -30,4 +32,4 @@ The product version is the `current` label in `docs-site/docusaurus.config.ts`. 
 - The [releases page](https://github.com/sommelier-arena/sommelier-arena/releases) shows the new version.
 - The [public docs](https://sommelier-arena.ducatillon.net/docs/) show it in the version menu. Cloudflare Pages deploys them separately: green CI does not prove that they are online.
 
-If the "Publish the release" job fails or is skipped, fix the cause and re-run it before merging anything else: the version stays pending, and the next green merge would publish it with its own commits included. The job does nothing when the tag already exists.
+If the "Publish the release" job fails or is skipped, the version stays pending and the next green merge publishes it, with its own commits included. Temporary cause: re-run the job before merging anything else. Cause in the code: merge only the fix, which publishes the version. The job does nothing when the tag already exists.

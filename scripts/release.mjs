@@ -3,25 +3,53 @@
 //   npm run release:prepare 0.6.0 "Release name"
 //   node scripts/release.mjs publish                 (run by CI on main)
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const CONFIG = 'docs-site/docusaurus.config.ts';
+const VERSIONS = 'docs-site/versions.json';
 // The version on display in the docs is the product version.
 const CURRENT = /current: \{\s*label: '(\d+\.\d+\.\d+) — ([^']+)',\s*path: '\/',\s*\},/;
 
-const config = readFileSync(CONFIG, 'utf8');
-const [, current, currentName] = config.match(CURRENT) ?? refuse(`no current version found in ${CONFIG}`);
+process.on('uncaughtException', ({ message }) => {
+  console.error(`Refused: ${message}`);
+  process.exit(1);
+});
 
 function refuse(reason) {
-  console.error(`Refused: ${reason}`);
-  process.exit(1);
+  throw new Error(reason);
 }
+
+const config = readFileSync(CONFIG, 'utf8');
+const [, current, currentName] = config.match(CURRENT) ?? refuse(`no current version found in ${CONFIG}`);
 
 function entry(key, version, name, path, banner = '') {
   return `${key}: {
               label: '${version} — ${name}',
               path: '${path}',${banner}
             },`;
+}
+
+/** Archives the docs of the current version as they were published: main may already describe the next one. */
+function archive() {
+  const versions = JSON.parse(readFileSync(VERSIONS, 'utf8'));
+  if (versions.includes(current)) refuse(`${current} is already archived`);
+  const dir = mkdtempSync(join(tmpdir(), 'docs-'));
+  try {
+    const tar = join(dir, 'docs.tar');
+    const { status } = spawnSync('git', ['archive', '-o', tar, current, 'docs-site']);
+    if (status !== 0) refuse(`the tag ${current} cannot be read. Run "git fetch --tags" first`);
+    execFileSync('tar', ['-xf', tar, '-C', dir]);
+    const published = join(dir, 'docs-site');
+    symlinkSync(resolve('docs-site/node_modules'), join(published, 'node_modules'));
+    execFileSync('npx', ['docusaurus', 'docs:version', current], { cwd: published, stdio: 'inherit' });
+    for (const path of [`versioned_docs/version-${current}`, `versioned_sidebars/version-${current}-sidebars.json`])
+      cpSync(join(published, path), join('docs-site', path), { recursive: true });
+    writeFileSync(VERSIONS, `${JSON.stringify([current, ...versions], null, 2)}\n`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function prepare(next = '', name = currentName, ...extra) {
@@ -34,8 +62,7 @@ function prepare(next = '', name = currentName, ...extra) {
   let block = entry('current', next, name, '/');
   const minorOf = (version) => version.split('.').slice(0, 2).join('.');
   if (minorOf(next) !== minorOf(current)) {
-    // Archive before writing the config: Docusaurus rejects a version it does not know yet.
-    execFileSync('npx', ['docusaurus', 'docs:version', current], { cwd: 'docs-site', stdio: 'inherit' });
+    archive();
     block += `\n            ${entry(`'${current}'`, current, currentName, `/v${current}`, "\n              banner: 'none',")}`;
   }
   writeFileSync(CONFIG, config.replace(CURRENT, () => block));

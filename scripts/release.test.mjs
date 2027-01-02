@@ -19,12 +19,17 @@ function copyRepo(t) {
     recursive: true,
     filter: (path) => !SKIPPED.includes(basename(path)),
   });
-  symlinkSync(join(ROOT, 'docs-site/node_modules'), join(dir, 'docs-site/node_modules'));
   const [, current, name] = config(dir).match(/current: \{\s*label: '(\S+) — (.+)'/);
+  git(dir, 'init', '-q');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'release');
+  git(dir, 'tag', current);
+  symlinkSync(join(ROOT, 'docs-site/node_modules'), join(dir, 'docs-site/node_modules'));
   const [major, minor, patch] = current.split('.').map(Number);
   return { dir, current, name, nextPatch: `${major}.${minor}.${patch + 1}`, nextMinor: `${major}.${minor + 1}.0` };
 }
 
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd });
 const config = (dir) => readFileSync(join(dir, 'docs-site/docusaurus.config.ts'), 'utf8');
 const archives = (dir) => JSON.parse(readFileSync(join(dir, 'docs-site/versions.json'), 'utf8'));
 const prepare = (dir, ...args) =>
@@ -58,6 +63,50 @@ test('a minor version also archives the docs of the version it replaces', (t) =>
   assert.ok(existsSync(join(dir, `docs-site/versioned_docs/version-${current}/intro.md`)));
 });
 
+test('the archive holds the docs as published, not those already written for the next version', (t) => {
+  const { dir, current, nextMinor } = copyRepo(t);
+  const docs = join(dir, 'docs-site/docs');
+  const published = readFileSync(join(docs, 'intro.md'), 'utf8');
+  writeFileSync(join(docs, 'intro.md'), `${published}\nComing in ${nextMinor}.\n`);
+  writeFileSync(join(docs, 'new-page.md'), '# New page\n');
+  const sidebars = join(dir, 'docs-site/sidebars.ts');
+  writeFileSync(sidebars, readFileSync(sidebars, 'utf8').replace("'intro'", "'intro', 'new-page'"));
+
+  const run = prepare(dir, nextMinor);
+
+  assert.equal(run.status, 0, run.stderr);
+  const archive = join(dir, `docs-site/versioned_docs/version-${current}`);
+  assert.equal(readFileSync(join(archive, 'intro.md'), 'utf8'), published);
+  assert.ok(!existsSync(join(archive, 'new-page.md')));
+  const menu = readFileSync(join(dir, `docs-site/versioned_sidebars/version-${current}-sidebars.json`), 'utf8');
+  assert.ok(!menu.includes('new-page'));
+  assert.ok(existsSync(join(docs, 'new-page.md')), 'the docs being written stay in place');
+});
+
+test('a minor version is refused when the tag to archive is missing', (t) => {
+  const { dir, current, nextMinor } = copyRepo(t);
+  const before = config(dir);
+  git(dir, 'tag', '-d', current);
+
+  const run = prepare(dir, nextMinor);
+
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^Refused: .*git fetch --tags/m);
+  assert.equal(config(dir), before);
+});
+
+test('an existing archive is never overwritten', (t) => {
+  const { dir, current, nextMinor } = copyRepo(t);
+  writeFileSync(join(dir, 'docs-site/versions.json'), JSON.stringify([current, ...archives(dir)]));
+  const before = config(dir);
+
+  const run = prepare(dir, nextMinor);
+
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /^Refused: .*already archived/m);
+  assert.equal(config(dir), before);
+});
+
 test('a wrong version or name is refused and nothing changes', (t) => {
   const { dir, current, nextPatch } = copyRepo(t);
   const before = config(dir);
@@ -79,8 +128,7 @@ function publish({ dir }, origin) {
   mkdirSync(bin);
   writeFileSync(join(bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/gh-args"\n`);
   chmodSync(join(bin, 'gh'), 0o755);
-  execFileSync('git', ['init', '-q'], { cwd: dir });
-  execFileSync('git', ['remote', 'add', 'origin', origin], { cwd: dir });
+  git(dir, 'remote', 'add', 'origin', origin);
   const run = spawnSync('node', ['scripts/release.mjs', 'publish'], {
     cwd: dir,
     encoding: 'utf8',
@@ -92,11 +140,10 @@ function publish({ dir }, origin) {
 
 function originWithTags(dir, ...tags) {
   const origin = join(dir, 'origin');
-  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: origin });
   mkdirSync(origin);
-  git('init', '-q');
-  git('commit', '-q', '--allow-empty', '-m', 'start');
-  tags.forEach((tag) => git('tag', tag));
+  git(origin, 'init', '-q');
+  git(origin, 'commit', '-q', '--allow-empty', '-m', 'start');
+  tags.forEach((tag) => git(origin, 'tag', tag));
   return origin;
 }
 
