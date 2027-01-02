@@ -1,6 +1,6 @@
 # Release process
 
-Merging a pull request that changes the version publishes it. Any other merge publishes nothing.
+Merging a pull request that changes the version publishes it. Other merges publish nothing, unless a version is still pending (see [Check](#check)).
 
 ## Publish a version
 
@@ -30,4 +30,4 @@ The product version is the `current` label in `docs-site/docusaurus.config.ts`. 
 - The [releases page](https://github.com/sommelier-arena/sommelier-arena/releases) shows the new version.
 - The [public docs](https://sommelier-arena.ducatillon.net/docs/) show it in the version menu. Cloudflare Pages deploys them separately: green CI does not prove that they are online.
 
-If the "Publish the release" job fails, fix the cause and re-run the job. It does nothing when the tag already exists.
+If the "Publish the release" job fails or is skipped, fix the cause and re-run it before merging anything else: the version stays pending, and the next green merge would publish it with its own commits included. The job does nothing when the tag already exists.

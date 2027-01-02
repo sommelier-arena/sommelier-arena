@@ -24,9 +24,11 @@ function entry(key, version, name, path, banner = '') {
             },`;
 }
 
-function prepare(next = '', name = currentName) {
+function prepare(next = '', name = currentName, ...extra) {
   if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(next)) refuse(`"${next}" is not a version like 0.6.0`);
   if (next.localeCompare(current, 'en', { numeric: true }) <= 0) refuse(`${next} does not come after ${current}`);
+  if (extra.length) refuse('put the name between double quotes');
+  if (!name.trim()) refuse('the name is empty');
   if (/['\\\n]/.test(name)) refuse('the name cannot contain a quote, a backslash or a line break');
 
   let block = entry('current', next, name, '/');

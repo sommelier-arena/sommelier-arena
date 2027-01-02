@@ -62,7 +62,10 @@ test('a wrong version or name is refused and nothing changes', (t) => {
   const { dir, current, nextPatch } = copyRepo(t);
   const before = config(dir);
 
-  for (const args of [[], ['next'], [`v${nextPatch}`], [current], ['0.4.9'], [nextPatch, "Editor's choice"]]) {
+  const wrongVersions = [[], ['next'], [`v${nextPatch}`], [current], ['0.4.9']];
+  // The last one is a name typed without its quotes.
+  const wrongNames = [[nextPatch, "Editor's choice"], [nextPatch, ' '], [nextPatch, 'Release', 'name']];
+  for (const args of [...wrongVersions, ...wrongNames]) {
     const run = prepare(dir, ...args);
     assert.equal(run.status, 1, `"${args}" must be refused`);
     assert.match(run.stderr, /^Refused: /, `"${args}" must say why`);
