@@ -38,14 +38,15 @@ function archive() {
   const dir = mkdtempSync(join(tmpdir(), 'docs-'));
   try {
     const tar = join(dir, 'docs.tar');
-    const { status } = spawnSync('git', ['archive', '-o', tar, current, 'docs-site']);
-    if (status !== 0) refuse(`the tag ${current} cannot be read. Run "git fetch --tags" first`);
+    execFileSync('git', ['archive', '-o', tar, `refs/tags/${current}`, 'docs-site']);
     execFileSync('tar', ['-xf', tar, '-C', dir]);
     const published = join(dir, 'docs-site');
     symlinkSync(resolve('docs-site/node_modules'), join(published, 'node_modules'));
     execFileSync('npx', ['docusaurus', 'docs:version', current], { cwd: published, stdio: 'inherit' });
-    for (const path of [`versioned_docs/version-${current}`, `versioned_sidebars/version-${current}-sidebars.json`])
+    for (const path of [`versioned_docs/version-${current}`, `versioned_sidebars/version-${current}-sidebars.json`]) {
+      rmSync(join('docs-site', path), { recursive: true, force: true });
       cpSync(join(published, path), join('docs-site', path), { recursive: true });
+    }
     writeFileSync(VERSIONS, `${JSON.stringify([current, ...versions], null, 2)}\n`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -58,6 +59,9 @@ function prepare(next = '', name = currentName, ...extra) {
   if (extra.length) refuse('put the name between double quotes');
   if (!name.trim()) refuse('the name is empty');
   if (/['\\\n]/.test(name)) refuse('the name cannot contain a quote, a backslash or a line break');
+  // A version prepared over an unpublished one would skip it for good.
+  if (spawnSync('git', ['rev-parse', '--quiet', '--verify', `refs/tags/${current}`]).status !== 0)
+    refuse(`${current} has no tag here. Run "git fetch --tags"; if it is still missing, ${current} is not published yet`);
 
   let block = entry('current', next, name, '/');
   const minorOf = (version) => version.split('.').slice(0, 2).join('.');

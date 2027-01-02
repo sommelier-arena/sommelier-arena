@@ -71,6 +71,12 @@ test('the archive holds the docs as published, not those already written for the
   writeFileSync(join(docs, 'new-page.md'), '# New page\n');
   const sidebars = join(dir, 'docs-site/sidebars.ts');
   writeFileSync(sidebars, readFileSync(sidebars, 'utf8').replace("'intro'", "'intro', 'new-page'"));
+  git(dir, 'add', 'docs-site/docs', 'docs-site/sidebars.ts');
+  git(dir, 'commit', '-q', '-m', 'next docs');
+  // Left over by an abandoned preparation.
+  const leftover = join(dir, `docs-site/versioned_docs/version-${current}/stale.md`);
+  mkdirSync(join(leftover, '..'));
+  writeFileSync(leftover, 'stale');
 
   const run = prepare(dir, nextMinor);
 
@@ -78,21 +84,23 @@ test('the archive holds the docs as published, not those already written for the
   const archive = join(dir, `docs-site/versioned_docs/version-${current}`);
   assert.equal(readFileSync(join(archive, 'intro.md'), 'utf8'), published);
   assert.ok(!existsSync(join(archive, 'new-page.md')));
+  assert.ok(!existsSync(leftover));
   const menu = readFileSync(join(dir, `docs-site/versioned_sidebars/version-${current}-sidebars.json`), 'utf8');
   assert.ok(!menu.includes('new-page'));
   assert.ok(existsSync(join(docs, 'new-page.md')), 'the docs being written stay in place');
 });
 
-test('a minor version is refused when the tag to archive is missing', (t) => {
-  const { dir, current, nextMinor } = copyRepo(t);
+test('a version is refused while the current one has no tag', (t) => {
+  const { dir, current, nextPatch, nextMinor } = copyRepo(t);
   const before = config(dir);
   git(dir, 'tag', '-d', current);
 
-  const run = prepare(dir, nextMinor);
-
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /^Refused: .*git fetch --tags/m);
-  assert.equal(config(dir), before);
+  for (const next of [nextPatch, nextMinor]) {
+    const run = prepare(dir, next);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /^Refused: .*git fetch --tags/m);
+    assert.equal(config(dir), before);
+  }
 });
 
 test('an existing archive is never overwritten', (t) => {
