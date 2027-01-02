@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 
 // The docs are a separate Docusaurus site (docs-site/), served on port 3002 by
 // `npm run serve` in CI and by docker-compose locally.
 
 const DOCS = 'http://localhost:3002';
+const ARCHIVED_VERSIONS: string[] = JSON.parse(
+  readFileSync(join(__dirname, '../../docs-site/versions.json'), 'utf8'),
+);
 const BRAND_RED = 'rgb(201, 63, 63)';
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Docs sidebar' });
@@ -48,7 +53,8 @@ test.describe('Docs site', () => {
   });
 
   test('Versions - every older version opens from the version menu', async ({ page }) => {
-    for (const version of ['0.5.0', '0.4.0', '0.2.0', '0.1.0']) {
+    expect(ARCHIVED_VERSIONS.length).toBeGreaterThan(0);
+    for (const version of ARCHIVED_VERSIONS) {
       await openDocs(page);
       const link = page.getByRole('link', { name: new RegExp(`^${version.replaceAll('.', '\\.')} — `) });
       // The search bar loads late and moves the version button away from the mouse: hover until the menu opens.
